@@ -130,6 +130,21 @@ def test_entity_terms_skip_sentence_openers_scope_terms_and_stopwords() -> None:
     assert entity_terms("can i pay with venmo", settings) == []
 
 
+def test_a_possessive_store_name_is_the_store_not_a_missing_entity() -> None:
+    """Regression (2026-11-28 dev sim-002): "Flipkart's" became "flipkart s", a term no store
+    filter or evidence matches, so a gate score of 0.64 still failed as key_terms_absent."""
+    settings = Settings().gate
+    rules = [chunk("one", "You can cancel an order on Flipkart before it is shipped.", 0.9)]
+    for query in ("What are Flipkart's cancellation rules?", "What are Flipkart\u2019s rules?"):
+        assert entity_terms(query, settings) == []
+        assert evaluate(query, rules, settings, allow_untuned=True).passed
+    # Other possessive names stay names, and are still required in the evidence.
+    assert entity_terms("Is PhonePe's UPI accepted?", settings) == ["phonepe upi"]
+    assert entity_terms("What is Philips' warranty?", settings) == ["philips"]
+    vetoed = evaluate("Do you accept Venmo's QR code?", rules, settings, allow_untuned=True)
+    assert vetoed.reason == "key_terms_absent"
+
+
 def test_entity_terms_are_off_in_legacy_mode() -> None:
     assert specific_terms("Can I pay with Venmo?", legacy_gate()) == []
 

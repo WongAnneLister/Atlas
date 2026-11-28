@@ -21,6 +21,9 @@ _NUMBER_UNIT = re.compile(
 _WORD = re.compile(r"\w+", re.UNICODE)
 # Words joined only by spaces; any punctuation ends a name.
 _NAME_TOKEN = re.compile(r"[^\W_][\w'\u2019&+/-]*|[^\w\s]+", re.UNICODE)
+# "Flipkart's" names Flipkart: without this the entity became "flipkart s", which no store
+# filter or evidence text matches, so a plain store question failed the gate.
+_POSSESSIVE = re.compile(r"['\u2019]s?$", re.IGNORECASE)
 
 
 def _normalise(text: str) -> str:
@@ -72,7 +75,7 @@ def entity_terms(query: str, settings: GateSettings) -> list[str]:
     current: list[str] = []
     sentence_start = True
     for match in _NAME_TOKEN.finditer(unicodedata.normalize("NFKC", query)):
-        token = match.group(0)
+        token = _POSSESSIVE.sub("", match.group(0)) or match.group(0)
         opens_sentence = sentence_start
         sentence_start = not token[0].isalnum() and any(mark in token for mark in ".?!:;")
         if (
