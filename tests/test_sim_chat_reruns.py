@@ -27,14 +27,19 @@ def _chat(error: str | None = None, *, reply: str = "ORD-000009 is on its way.")
 
 
 def _run(
-    monkeypatch: pytest.MonkeyPatch, attempts: list[ConversationTranscript], max_attempts: int = 3
+    monkeypatch: pytest.MonkeyPatch,
+    attempts: list[ConversationTranscript | Exception],
+    max_attempts: int = 3,
 ) -> tuple[ConversationTranscript, int]:
     calls = 0
 
     async def fake_chat(*_args: Any, **_kwargs: Any) -> ConversationTranscript:
         nonlocal calls
         calls += 1
-        return attempts[calls - 1]
+        outcome = attempts[calls - 1]
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
 
     monkeypatch.setattr(sim_run, "run_scenario_over_api", fake_chat)
     monkeypatch.setattr(sim_run, "refund_request_ids", lambda _service: set())
@@ -87,3 +92,21 @@ def test_the_report_states_how_many_chats_were_rerun() -> None:
     assert "rerun after a dependency error: 0/2 (discarded attempts: 0; none" in _rerun_line(
         [[], []], 3
     )
+
+
+def test_a_simulated_customer_that_cannot_connect_voids_the_chat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2026-11-28: the simulator's own retries ran out during an outage and crashed the run.
+    import httpx
+
+    drop = httpx.ConnectError("EOF occurred in violation of protocol")
+    chat, calls = _run(monkeypatch, [drop, _chat()])
+    assert calls == 2 and chat.discarded_attempts == ["simulator:ConnectError"]
+    # A bug is not an outage: it stops the run at once.
+    with pytest.raises(ValueError):
+        _run(monkeypatch, [ValueError("bad scenario"), _chat()])
+    # On the last attempt the drop is raised, so the run ends with no report.
+    with pytest.raises(httpx.ConnectError):
+        _run(monkeypatch, [drop, drop], max_attempts=2)
+    assert get_settings().eval.sim.chat_rerun_delay_s > 0

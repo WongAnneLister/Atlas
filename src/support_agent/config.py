@@ -341,6 +341,7 @@ class SimSettings(BaseModel):
     # A chat whose turns hit a dependency error (provider or network) is run again from the
     # start, up to this many attempts in all. Task failures are never rerun.
     max_chat_attempts: int = Field(ge=1)
+    chat_rerun_delay_s: float = Field(ge=0)
 
 
 class EvalPlatformSettings(BaseModel):

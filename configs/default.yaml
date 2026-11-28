@@ -320,6 +320,7 @@ eval:
       jitter_ratio: 0.2
       budget_s: 240
     max_chat_attempts: 3           # rerun a chat only when a dependency error voided it
+    chat_rerun_delay_s: 60         # wait before a rerun; outages outlast the quick retries
 
 evaluation:
   sets_dir: eval/sets

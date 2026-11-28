@@ -44,6 +44,7 @@ from support_agent.data.doc_models import write_text
 from support_agent.graph.deps import GraphDeps
 from support_agent.infra.redis import NullRedis
 from support_agent.orders.service import OrderService
+from support_agent.reliability.errors import is_retryable
 
 logger = logging.getLogger(__name__)
 
@@ -411,6 +412,7 @@ async def run_suite(
                         repeat_idx,
                         order_service,
                         max_attempts=settings.eval.sim.max_chat_attempts,
+                        rerun_delay_s=settings.eval.sim.chat_rerun_delay_s,
                     )
                     transcripts.append(transcript)
     return transcripts
@@ -425,19 +427,34 @@ async def _run_chat(
     order_service: OrderService,
     *,
     max_attempts: int,
+    rerun_delay_s: float = 0.0,
 ) -> ConversationTranscript:
-    """One chat; a dependency error voids it and it starts again, a task failure never does."""
+    """One chat; a dependency error voids it and it starts again, a task failure never does.
+
+    A dropped connection on the simulated customer's side, after its own retries, voids the
+    chat the same way; on the last attempt it is raised, so the run stops with no report.
+    """
     discarded: list[str] = []
     while True:
-        transcript = await run_scenario_over_api(
-            client, graph_deps, simulator, scenario, repeat_index=repeat_idx
-        )
+        last = len(discarded) + 1 >= max_attempts
+        try:
+            transcript = await run_scenario_over_api(
+                client, graph_deps, simulator, scenario, repeat_index=repeat_idx
+            )
+        except Exception as exc:
+            if last or not is_retryable(exc):
+                raise
+            error = f"simulator:{type(exc).__name__}"
+        else:
+            error = transcript_error(transcript)
+            if error is None or last:
+                drop_refund_requests(order_service, refund_request_ids(order_service))
+                return transcript.model_copy(update={"discarded_attempts": discarded})
         drop_refund_requests(order_service, refund_request_ids(order_service))
-        error = transcript_error(transcript)
-        if error is None or len(discarded) + 1 >= max_attempts:
-            return transcript.model_copy(update={"discarded_attempts": discarded})
         logger.warning("Chat %s/%s voided by %s; running it again", scenario.id, repeat_idx, error)
         discarded.append(error)
+        # An outage tends to last longer than one chat's quick retries, so wait it out.
+        await asyncio.sleep(rerun_delay_s)
 
 
 def _select_scenarios(

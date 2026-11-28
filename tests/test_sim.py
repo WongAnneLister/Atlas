@@ -738,6 +738,7 @@ def test_a_turn_records_the_model_error_the_graph_hit(tmp_path: Path) -> None:
     settings.orders.db_path = str(tmp_path / "orders.sqlite")
     settings.planning.enabled = False
     settings.cache.enabled = False
+    settings.eval.sim.max_chat_attempts = 1  # records the error; reruns are tested apart
     seed_orders(settings)
     order_service = OrderService(platform=settings)
 

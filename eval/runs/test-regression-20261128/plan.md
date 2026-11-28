@@ -51,3 +51,8 @@ classifier rounds 12h and 13e). This is a measurement, not a tuning step.
   start passed 40 of 40 connections, but agent-side `OpenAIConnectionError` appeared 6 times
   in the first 21 minutes and a second probe failed 7 of 40. At that rate the run would pass
   the 5% chat limit of the run-health guard, so it was stopped to save time and cost.
+- sim at `f8fc2f8` (chat reruns), clean, **crashed** after 8 minutes, no report: agent-side
+  drops were rerun as designed (sim-004 repeats 0 and 2), then a simulated-customer call
+  failed all 6 of its own retries and the exception stopped the run. A probe right after
+  failed 8 of 40 connections. Fixed in the harness: a simulator-side drop now voids the
+  chat like an agent-side one, and each rerun waits `eval.sim.chat_rerun_delay_s` (60 s).
