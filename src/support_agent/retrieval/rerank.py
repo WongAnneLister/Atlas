@@ -9,6 +9,7 @@ from typing import Any, Protocol
 
 from support_agent.config import REPO_ROOT, RetrievalSettings, get_settings
 from support_agent.retrieval.filters import RetrievalFilters, filter_scope, supports_filters
+from support_agent.retrieval.scope import section_store
 from support_agent.retrieval.types import RetrievedChunk, Retriever
 
 
@@ -35,6 +36,29 @@ def rank_by_logits(chunks: list[RetrievedChunk], logits: list[float]) -> list[Re
     for rank, chunk in enumerate(output, start=1):
         chunk.ranks["rerank"] = rank
     return output
+
+
+def rerank_label(chunk: RetrievedChunk, config: RetrievalSettings) -> str:
+    """Store name, section title and sub-path for a store FAQ; the heading path otherwise.
+
+    The heading path names the source dataset ("maktek_faqs"), not the store a customer
+    names, so store sections get their display name instead.
+    """
+    store = section_store(chunk.section_id, config.store_scope)
+    if store is None:
+        return chunk.heading_path
+    name = config.store_scope.stores[store].display_name or store
+    _, _, rest = chunk.heading_path.partition(" > ")
+    parts = [part.strip() for part in rest.split("/")[1:]]
+    parts = [part for part in parts if part and part.casefold() != name.casefold()]
+    return " / ".join([f"{name}: {chunk.title}", *parts])
+
+
+def rerank_passages(chunks: list[RetrievedChunk], config: RetrievalSettings) -> list[str]:
+    """The passages the cross-encoder scores, in chunk order."""
+    if config.reranker_context == "text":
+        return [chunk.text for chunk in chunks]
+    return [f"{rerank_label(chunk, config)}\n\n{chunk.text}" for chunk in chunks]
 
 
 def cache_reranker(config: RetrievalSettings) -> str:
@@ -68,7 +92,10 @@ class BgeReranker:
     def rerank(self, query: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
         if not chunks:
             return []
-        return rank_by_logits(chunks, self.logits(query, [chunk.text for chunk in chunks]))
+        return rank_by_logits(chunks, self.logits(query, self.passages(chunks)))
+
+    def passages(self, chunks: list[RetrievedChunk]) -> list[str]:
+        return rerank_passages(chunks, self.config)
 
     def logits(self, query: str, texts: list[str]) -> list[float]:
         """Raw cross-encoder logits for (query, text) pairs, in input order."""

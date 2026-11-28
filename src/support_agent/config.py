@@ -94,6 +94,8 @@ class StoreSettings(BaseModel):
     query_pattern: str = Field(min_length=1)
     # Substring of a section id that marks the section as this store's document.
     section_marker: str = Field(min_length=1)
+    # The store's name as customers write it; the reranker sees it before the passage.
+    display_name: str | None = None
 
 
 class StoreScopeSettings(BaseModel):
@@ -131,6 +133,9 @@ class RetrievalSettings(BaseModel):
     reranker_batch_size: int = Field(gt=0)
     reranker_max_tokens: int = Field(gt=0)
     reranker_cpu_threads: int = Field(gt=0)
+    # "text": the cross-encoder scores chunk text only. "heading": it also sees a short
+    # label (store name, section and sub-path, or the catalog heading) before the text.
+    reranker_context: Literal["text", "heading"] = "text"
     rerank_candidates_k: int = Field(gt=0)
     dense_top_k: int = Field(gt=0)
     bm25_top_k: int = Field(gt=0)

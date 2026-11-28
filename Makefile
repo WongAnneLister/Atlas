@@ -22,7 +22,7 @@ COMPOSE_PYTHON ?= $(RUN) python
         lint format typecheck test check notes-check notes minio-image-local search reranker-cache \
         eval-retrieval-index eval-failures eval-intent-build eval-intent-draft gate-analysis chat \
         eval-judge eval-judge-import eval-compare eval-routing eval-coverage eval-coverage-summary \
-        eval-holdout-build eval-gate-round3 eval-store-scope eval-store-controls-build eval-store-fr \
+        eval-holdout-build eval-gate-round3 eval-rerank-context eval-store-scope eval-store-controls-build eval-store-fr \
         eval-tools-fallback eval-paraphrase-build eval-chunking-ab \
         eval-chunking-e2e eval-safety-fixes eval-order-grounding eval-order-replies eval-model-veto \
         results eval-refund-policy eval-refund-decisions eval-validate-all eval-registry-bump \
@@ -168,6 +168,9 @@ eval-e2e:
 
 sweep:
 	$(RUN) python -m eval.sweep $(SWEEP_ARGS)
+
+eval-rerank-context:
+	$(RUN) python -m eval.rerank_context $(RERANK_CONTEXT_ARGS)
 
 eval-gate-round3:
 	$(RUN) python -m eval.gate_round3 $(EVAL_GATE_ROUND3_ARGS)

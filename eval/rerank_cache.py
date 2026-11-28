@@ -157,6 +157,12 @@ class ScoreCache:
             self._connection.close()
 
 
+def _passages(scorer: LogitScorer, chunks: list[RetrievedChunk]) -> list[str]:
+    """What the scorer is fed: its own passages (a rerank label) or the plain chunk text."""
+    passages = getattr(scorer, "passages", None)
+    return passages(chunks) if callable(passages) else [chunk.text for chunk in chunks]
+
+
 class CachedReranker:
     """Rerank with cached logits where the key matches; score only the rest.
 
@@ -174,15 +180,17 @@ class CachedReranker:
     def rerank(self, query: str, chunks: list[RetrievedChunk]) -> list[RetrievedChunk]:
         if not chunks:
             return []
+        # The key hashes the passage the scorer sees, so a rerank label is part of it.
+        passages = _passages(self.scorer, chunks)
         if self.cache is None:
             self._count(0, len(chunks))
-            return rank_by_logits(chunks, self.scorer.logits(query, [c.text for c in chunks]))
-        hashes = [text_sha256(chunk.text) for chunk in chunks]
+            return rank_by_logits(chunks, self.scorer.logits(query, passages))
+        hashes = [text_sha256(passage) for passage in passages]
         known = self.cache.get(query, hashes)
         missing = [i for i, passage in enumerate(hashes) if passage not in known]
         fresh: dict[int, float] = {}
         if missing:
-            values = self.scorer.logits(query, [chunks[i].text for i in missing])
+            values = self.scorer.logits(query, [passages[i] for i in missing])
             if len(values) != len(missing) or not all(math.isfinite(v) for v in values):
                 raise ValueError("Reranker must return one finite logit per missing pair")
             fresh = dict(zip(missing, values, strict=True))

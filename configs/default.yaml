@@ -135,6 +135,9 @@ retrieval:
   reranker_batch_size: 4
   reranker_max_tokens: 512
   reranker_cpu_threads: 2
+  # text | heading. FAQ text never names its store, so with "text" a question naming the
+  # store scores near zero against its own answer. See eval/runs/rerank-context-20261129/.
+  reranker_context: text
   rerank_candidates_k: 50
   dense_top_k: 50
   bm25_top_k: 50
@@ -159,8 +162,8 @@ retrieval:
     enabled: true
     pool_k: 10
     stores:
-      flipkart: {query_pattern: '\bflipkart\b', section_marker: '.flipkart_faqs.'}
-      generic: {query_pattern: '\bgeneric store\b', section_marker: '.maktek_faqs.'}
+      flipkart: {query_pattern: '\bflipkart\b', section_marker: '.flipkart_faqs.', display_name: Flipkart}
+      generic: {query_pattern: '\bgeneric store\b', section_marker: '.maktek_faqs.', display_name: Generic store}
 
 retrieval_eval:
   metric_ks: [1, 3, 5]
