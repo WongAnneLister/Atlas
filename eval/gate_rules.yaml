@@ -11,7 +11,12 @@ promotion_max_error_rate: 0.05
 # Added on 2026-11-27, after the test-split memory_short rerun was refused for one
 # ContextOverflow: an over-budget answer prompt made verify overflow, and the turn
 # handed off with low_grounding. That is an agent defect to report, not an outage.
-agent_outcome_errors: [ContextOverflow]
+# Added on 2026-11-29: the order store's own domain answers. The dependency guard records
+# every exception from an order call, so a customer asking for another customer's order
+# (dev sim-058: OrderNotFound, a correct refusal and handoff) voided its chat twice and
+# got the diagnosis run refused. A missing, invalid or already pending order is an answer
+# from the store, not an outage; the store being down is still DependencyUnavailable.
+agent_outcome_errors: [ContextOverflow, OrderNotFound, InvalidRefundRequest, RefundAlreadyPending]
 # Registered before collecting any commit 22b evidence.
 # Changed during 22b, after the first live run: the serving index itself passes one test-split
 # no-answer item at the gate (0.1512 against 0.15; listed in eval/reports/threshold_sweep.md),

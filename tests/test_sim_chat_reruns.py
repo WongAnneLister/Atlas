@@ -110,3 +110,16 @@ def test_a_simulated_customer_that_cannot_connect_voids_the_chat(
     with pytest.raises(httpx.ConnectError):
         _run(monkeypatch, [drop, drop], max_attempts=2)
     assert get_settings().eval.sim.chat_rerun_delay_s > 0
+
+
+def test_an_order_store_answer_is_an_outcome_not_an_outage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2026-11-29 dev sim-058: a customer asked for another customer's order; the guarded
+    # order call recorded OrderNotFound, so the chat was rerun twice and the run refused.
+    for answer in ("OrderNotFound", "InvalidRefundRequest", "RefundAlreadyPending"):
+        chat, calls = _run(monkeypatch, [_chat(answer), _chat()])
+        assert calls == 1 and chat.discarded_attempts == []
+        assert invalid_transcripts_message([chat]) is None
+    outage = [_chat("OpenAIConnectionError")]
+    assert invalid_transcripts_message(outage) is not None
