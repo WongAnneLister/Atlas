@@ -338,6 +338,9 @@ class SimSettings(BaseModel):
     # The simulated customer is test harness, not the agent: a network drop there should
     # wait it out rather than void a long run, so it has its own, more patient policy.
     retry: RetrySettings
+    # A chat whose turns hit a dependency error (provider or network) is run again from the
+    # start, up to this many attempts in all. Task failures are never rerun.
+    max_chat_attempts: int = Field(ge=1)
 
 
 class EvalPlatformSettings(BaseModel):

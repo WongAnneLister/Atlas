@@ -110,6 +110,8 @@ class ConversationTranscript(BaseModel):
     # Turns where the simulated user tried to finish before the last scripted checkpoint.
     early_done_ignored: list[int] = Field(default_factory=list)
     agent_models: dict[str, str] = Field(default_factory=dict)
+    # Errors of earlier attempts of this chat that a dependency error voided, in order.
+    discarded_attempts: list[str] = Field(default_factory=list)
 
 
 class ScenarioEvaluation(BaseModel):

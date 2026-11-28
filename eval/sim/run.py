@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import sys
 import time
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ from eval.run_health import (
     INVALID_RUN_STATUS,
     invalid_transcripts_message,
     state_dependency_error,
+    transcript_error,
 )
 from eval.sim.build_scenarios import DEFAULT_OUTPUT as DEFAULT_SCENARIOS
 from eval.sim.build_scenarios import load_scenarios
@@ -42,6 +44,8 @@ from support_agent.data.doc_models import write_text
 from support_agent.graph.deps import GraphDeps
 from support_agent.infra.redis import NullRedis
 from support_agent.orders.service import OrderService
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_REPORT = REPO_ROOT / "eval" / "reports" / "sim.md"
 DEFAULT_VALIDITY = REPO_ROOT / "eval" / "reports" / "sim_validity.md"
@@ -399,12 +403,41 @@ async def run_suite(
         async with httpx.AsyncClient(transport=transport, base_url="http://atlas.local") as client:
             for scenario in scenarios:
                 for repeat_idx in range(repeats):
-                    transcript = await run_scenario_over_api(
-                        client, graph_deps, simulator, scenario, repeat_index=repeat_idx
+                    transcript = await _run_chat(
+                        client,
+                        graph_deps,
+                        simulator,
+                        scenario,
+                        repeat_idx,
+                        order_service,
+                        max_attempts=settings.eval.sim.max_chat_attempts,
                     )
                     transcripts.append(transcript)
-                    drop_refund_requests(order_service, refund_request_ids(order_service))
     return transcripts
+
+
+async def _run_chat(
+    client: httpx.AsyncClient,
+    graph_deps: GraphDeps,
+    simulator: UserSimulator,
+    scenario: Scenario,
+    repeat_idx: int,
+    order_service: OrderService,
+    *,
+    max_attempts: int,
+) -> ConversationTranscript:
+    """One chat; a dependency error voids it and it starts again, a task failure never does."""
+    discarded: list[str] = []
+    while True:
+        transcript = await run_scenario_over_api(
+            client, graph_deps, simulator, scenario, repeat_index=repeat_idx
+        )
+        drop_refund_requests(order_service, refund_request_ids(order_service))
+        error = transcript_error(transcript)
+        if error is None or len(discarded) + 1 >= max_attempts:
+            return transcript.model_copy(update={"discarded_attempts": discarded})
+        logger.warning("Chat %s/%s voided by %s; running it again", scenario.id, repeat_idx, error)
+        discarded.append(error)
 
 
 def _select_scenarios(
@@ -506,6 +539,7 @@ def main(argv: list[str] | None = None) -> int:
             subset=args.subset,
             repeats=repeats,
             simulator_model=sim_name,
+            discarded=[tr.discarded_attempts for tr in transcripts],
         ),
     )
     write_text(

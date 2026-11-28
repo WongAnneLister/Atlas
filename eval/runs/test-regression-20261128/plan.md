@@ -44,3 +44,10 @@ classifier rounds 12h and 13e). This is a measurement, not a tuning step.
   sim-049 x2, sim-050 x3), spread over the whole run. A probe right after the run failed
   13 of 40 HTTPS connections to the provider endpoint, so the network path to the
   provider was unstable. Not an agent change; the sim run waits for a stable connection.
+- Rebase note: the plan, harness fix and e2e commits were rebased onto `efe875c` before the
+  push, so `ab6c1e4` is `3e55594` on main and `c2036d6` is `3c26c54` (same code, plus the
+  chunks inspector). The e2e run records the pre-rebase SHA.
+- sim at `1bc8b00`, clean, **stopped by me** after 23 minutes, no report: a probe before the
+  start passed 40 of 40 connections, but agent-side `OpenAIConnectionError` appeared 6 times
+  in the first 21 minutes and a second probe failed 7 of 40. At that rate the run would pass
+  the 5% chat limit of the run-health guard, so it was stopped to save time and cost.

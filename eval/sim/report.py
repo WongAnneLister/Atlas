@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,18 @@ def _fmt_ci(entry: dict[str, Any], *, pct: bool = False) -> str:
     return f"{mean * scale:.2f}{suffix} [{low * scale:.2f}{suffix}, {high * scale:.2f}{suffix}]"
 
 
+def _rerun_line(discarded: list[list[str]], max_attempts: int) -> str:
+    """How many chats were voided by a dependency error and run again from the start."""
+    rerun = [errors for errors in discarded if errors]
+    errors = Counter(error for chat in rerun for error in chat)
+    detail = ", ".join(f"{name} x{count}" for name, count in sorted(errors.items())) or "none"
+    return (
+        f"- Chats rerun after a dependency error: {len(rerun)}/{len(discarded)} "
+        f"(discarded attempts: {sum(errors.values())}; {detail}; "
+        f"at most {max_attempts} attempts per chat; task failures are never rerun)"
+    )
+
+
 def render_sim_report(
     settings: Settings,
     aggregate: dict[str, Any],
@@ -52,6 +65,7 @@ def render_sim_report(
     subset: str,
     repeats: int,
     simulator_model: str,
+    discarded: list[list[str]] | None = None,
 ) -> str:
     fast_name, _ = resolve_model("fast", settings.llm)
     main_name, _ = resolve_model("main", settings.llm)
@@ -68,6 +82,7 @@ def render_sim_report(
         f"- Agent models: fast=`{fast_name or 'unset'}`, main=`{main_name or 'unset'}`",
         f"- Simulator model: `{simulator_model}` (temperature=`{settings.eval.sim.temperature}`)",
         f"- Date (UTC): {datetime.now(UTC).date().isoformat()}",
+        _rerun_line(discarded or [], settings.eval.sim.max_chat_attempts),
         "",
         "## Overall trajectory metrics (95% bootstrap CI)",
         "",
