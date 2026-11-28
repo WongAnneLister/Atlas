@@ -56,3 +56,8 @@ classifier rounds 12h and 13e). This is a measurement, not a tuning step.
   failed all 6 of its own retries and the exception stopped the run. A probe right after
   failed 8 of 40 connections. Fixed in the harness: a simulator-side drop now voids the
   chat like an agent-side one, and each rerun waits `eval.sim.chat_rerun_delay_s` (60 s).
+- sim at `6b19989`, clean, **valid** (exit 0, 3 h 05 min): run `sim-test-20261128-7323684f`,
+  90 chats. 9 chats were rerun after a dependency error (14 discarded attempts:
+  `OpenAIConnectionError` x13, `TimeoutError` x1). 3 chats, all long conversations
+  (sim-049 repeat 2, sim-050 repeats 0 and 2), kept a provider error on their last attempt;
+  3/90 is under the guard's 5% limit, so the run is reported, with those chats as scored.

@@ -7,9 +7,9 @@ I reran three reports on the test split with the fixed simulator. They cover the
 The old reports could not test recall. Most chats ended before their fact checkpoints. So their fact retention numbers measured the simulator, not the agent.
 
 **Number**
-Simulator task success is 20.00% on 30 chats (`eval/reports/sim.md`). Only order status and self-correction chats succeeded. Fact checkpoints were probed 3 of 6 times, so retention is too small to read. In the memory report, all four arms had overlapping intervals.
+Simulator task success is 20.00% on 30 chats. Only order status and self-correction chats succeeded. Fact checkpoints were probed 3 of 6 times, so retention is too small to read. In the memory report, all four arms had overlapping intervals.
 
-Source: eval/reports/sim.md
+Source: eval/reports/archive/sim-f8e72d6.md
 
 **Trade-off**
 Each report covers few chats, so the intervals are wide. The three runs used two commits. The second commit only adds a retry on the customer side.
