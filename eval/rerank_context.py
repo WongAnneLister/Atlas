@@ -123,14 +123,15 @@ def render(
         ("store_controls", True),
     ]
     runs = [(arm, thresholds[arm]) for arm in results]
-    if configured is not None:
+    # Today's configured threshold belongs to the text arm; a heading-only run has none.
+    if configured is not None and "text" in results:
         runs.insert(0, ("text", configured))
     for index, (arm, threshold) in enumerate(runs):
         if threshold is None:
             lines.append(f"| {arm} | none | | | | | | | |")
             continue
         cells = [_count(results[arm][name], threshold, ans) for name, ans in columns]
-        label = f"{arm} (configured)" if index == 0 and configured is not None else arm
+        label = f"{arm} (configured)" if index == 0 and len(runs) > len(results) else arm
         lines.append(f"| {label} | {threshold:.2f} | " + " | ".join(cells) + " |")
     lines += ["", "## Dev retrieval (answerable items, top 5 after store scope)", ""]
     lines += ["| Group | " + " | ".join(f"{a} R@5 | {a} MRR@5" for a in results) + " |"]

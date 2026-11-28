@@ -45,3 +45,20 @@ with a Grok number.
 
 Otherwise B is reported as measured and the default stays `text`. Test results never
 change this decision.
+
+## Run log
+
+- Steps 1 to 3 at `93168f6`, clean, no LLM (`eval/reports/rerank_context.md`). The two arms
+  were collected in parallel into separate cache files and the report rendered from both;
+  the heading-only process exited 1 at its own render (a bug in the single-arm report,
+  fixed with a test), after all its scores were saved. B passes every step 1 to 3
+  condition: dev Recall@5 0.9917 to 0.9958; dev no-answer false accepts 0/30 at B's dev
+  threshold 0.31; near-miss holdout gate false accepts 53/141 (A at its dev threshold
+  0.16) to 44/141; dev answerable gate false rejects 0/120 in both.
+- Step 4 started at `93168f6` (A at the configured 0.15, B at 0.31, grok-4.7, both arms in
+  parallel with 3 workers each) and was **stopped by me** after about 40 of 150 items per
+  arm, no report: 5 of about 40 items per arm failed the answer step with `TimeoutError`
+  (the 30 s answer budget), and full-answer latency was p50 about 35 to 43 s and p90
+  about 77 s, so both runs would exceed the run-health guard's 5% limit. A single
+  answer-sized structured call took 6 to 15 s on each of grok-4.3, 4.5, 4.6 and 4.7.
+  Step 4 waits for a decision on timeouts or models.
