@@ -173,7 +173,7 @@ def make_rewrite_node(
                 second_level = comp.second_level_merges
                 summariser_calls = comp.summariser_calls
 
-        if len(human_indices) > 1:
+        if len(human_indices) > 1 or bool(customer_profile):
             try:
                 built = models.context_builder().build(
                     "rewrite",

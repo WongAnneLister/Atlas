@@ -153,13 +153,19 @@ class ContextBuilder:
         profile = self.settings.profile_for(node)
         budget = profile.total_tokens
         if not self.settings.enabled or profile.legacy_layout:
-            return self._legacy(
-                node,
-                legacy_messages(
-                    task_prompt, user_text, turns=legacy_turns, extra=extra_l4_messages
-                ),
-                budget,
+            legacy_msgs = legacy_messages(
+                task_prompt, user_text, turns=legacy_turns, extra=extra_l4_messages
             )
+            has_profile = bool(
+                self.settings.enabled and customer_profile and customer_profile.strip()
+            )
+            if has_profile and customer_profile is not None:
+                legacy_msgs = [
+                    legacy_msgs[0],
+                    SystemMessage(content=f"Customer profile:\n{customer_profile.strip()}"),
+                    *legacy_msgs[1:],
+                ]
+            return self._legacy(node, legacy_msgs, budget, has_customer_profile=has_profile)
         ttls = self.settings.cache_adapter.layer_ttls
         by_layer: dict[StabilityLayer, int] = dict.fromkeys(LAYER_ORDER, 0)
         by_section: dict[str, int] = {}
@@ -453,24 +459,40 @@ class ContextBuilder:
             prefix_bytes=prefix_bytes,
         )
 
-    def _legacy(self, node: str, messages: list[BaseMessage], budget: int) -> BuiltContext:
+    def _legacy(
+        self,
+        node: str,
+        messages: list[BaseMessage],
+        budget: int,
+        *,
+        has_customer_profile: bool = False,
+    ) -> BuiltContext:
         """Wrap the pre-ContextBuilder layout so callers and traces keep one interface."""
         system_tokens = self.counter.count_message(messages[0])
-        rest_tokens = sum(self.counter.count_message(m) for m in messages[1:])
+        prefix_count = 2 if has_customer_profile and len(messages) > 1 else 1
+        profile_tokens = self.counter.count_message(messages[1]) if prefix_count == 2 else 0
+        rest_tokens = sum(self.counter.count_message(m) for m in messages[prefix_count:])
         by_layer: dict[StabilityLayer, int] = dict.fromkeys(LAYER_ORDER, 0)
         by_layer["L0_global"] = system_tokens
+        if profile_tokens:
+            by_layer["L1_session"] = profile_tokens
         by_layer["L4_turn"] = rest_tokens
-        prefix_bytes = _serialise_messages(messages[:1])
+        l0_hash = hashlib.sha256(_serialise_messages(messages[:1])).hexdigest()
+        prefix_bytes = _serialise_messages(messages[:prefix_count])
         prefix_hash = hashlib.sha256(prefix_bytes).hexdigest()
+        by_section: dict[str, int] = {"system_instructions": system_tokens}
+        if profile_tokens:
+            by_section["customer_profile"] = profile_tokens
+        by_section["user_message"] = rest_tokens
         breakdown = ContextBreakdown(
             node=node,
-            total_tokens=system_tokens + rest_tokens,
+            total_tokens=system_tokens + profile_tokens + rest_tokens,
             budget_tokens=budget,
             by_layer=by_layer,
-            by_section={"system_instructions": system_tokens, "user_message": rest_tokens},
+            by_section=by_section,
             dropped=[],
             prefix_hash=prefix_hash,
-            l0_hash=prefix_hash,
+            l0_hash=l0_hash,
             history_capped=False,
         )
         return BuiltContext(
@@ -478,9 +500,9 @@ class ContextBuilder:
             messages=messages,
             breakdown=breakdown,
             prefix_hash=prefix_hash,
-            l0_hash=prefix_hash,
+            l0_hash=l0_hash,
             stable_hash=prefix_hash,
-            prefix_message_count=1,
+            prefix_message_count=prefix_count,
             prefix_bytes=prefix_bytes,
         )
 

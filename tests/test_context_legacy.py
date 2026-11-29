@@ -161,3 +161,33 @@ def test_one_node_can_use_the_legacy_layout_while_others_keep_the_builder() -> N
     assert answer.messages == [SystemMessage(content="ANSWER"), HumanMessage(content="data")]
     tools = builder.build("tools", task_prompt="TOOLS", user_text="where?")
     assert tools.messages[0].content == SHARED_L0_PREAMBLE
+
+
+def test_legacy_layout_node_includes_customer_profile_when_builder_enabled() -> None:
+    settings = ContextSettings(enabled=True)
+    settings.profiles["answer"] = settings.profiles["answer"].model_copy(
+        update={"legacy_layout": True}
+    )
+    builder = ContextBuilder(settings, llm_provider="deepseek")
+
+    with_profile = builder.build(
+        "answer",
+        task_prompt="ANSWER",
+        user_text="data",
+        customer_profile="Customer owns Philips BHD340/10.",
+    )
+    assert with_profile.messages == [
+        SystemMessage(content="ANSWER"),
+        SystemMessage(content="Customer profile:\nCustomer owns Philips BHD340/10."),
+        HumanMessage(content="data"),
+    ]
+    assert with_profile.breakdown.by_layer["L1_session"] > 0
+    assert with_profile.prefix_message_count == 2
+
+    without_profile = builder.build("answer", task_prompt="ANSWER", user_text="data")
+    assert without_profile.messages == [
+        SystemMessage(content="ANSWER"),
+        HumanMessage(content="data"),
+    ]
+    assert without_profile.breakdown.by_layer["L1_session"] == 0
+    assert without_profile.prefix_message_count == 1

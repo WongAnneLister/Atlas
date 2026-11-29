@@ -422,7 +422,7 @@ def run_with_reruns(
     attempt: Callable[[], ScenarioResult],
     reruns: E2ERerunSettings,
     *,
-    sleep: Callable[[float], None] = time.sleep,
+    sleep: Callable[[float], None] | None = None,
 ) -> ScenarioResult:
     """Run a scenario; a dependency error voids it and runs it again on a fresh store.
 
@@ -430,6 +430,7 @@ def run_with_reruns(
     with its error, so the run-health check still counts it.
     """
     skip = load_rules().agent_outcome_errors
+    sleeper = sleep or time.sleep
     discarded: list[str] = []
     while True:
         result = attempt()
@@ -447,7 +448,7 @@ def run_with_reruns(
         )
         assert error is not None
         discarded.append(error)
-        sleep(reruns.delay_s)
+        sleeper(reruns.delay_s)
 
 
 def _run_scenario_with_reruns(

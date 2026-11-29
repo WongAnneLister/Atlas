@@ -7,7 +7,9 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
+from pydantic import Field
 
 from support_agent.api.app import create_app
 from support_agent.api.deps import ApiDeps
@@ -498,3 +500,78 @@ def test_api_customer_memory_controls_and_isolation() -> None:
         after_b = client.get("/api/me/memories", headers={"Authorization": f"Bearer {tok_b}"})
         assert after_b.json() == []
     store.close()
+
+
+class _RecordingRewriteModel(FakeListChatModel):
+    seen_prompts: list[list[BaseMessage]] = Field(default_factory=list)
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        self.seen_prompts.append(list(messages))
+        return super()._generate(messages, *args, **kwargs)
+
+
+def test_turn1_rewrites_query_when_customer_profile_loaded() -> None:
+    store = _store()
+    now = datetime.now(UTC)
+    store.insert(
+        "CUST-0005",
+        kind="product_owned",
+        content="Customer owns Philips BHD340/10 hair dryer.",
+        structured={"subject": "BHD340/10"},
+        source_conversation_id="prev-1",
+        source_turn=1,
+        expires_at=now + timedelta(days=30),
+        confidence=0.95,
+        now=now - timedelta(days=3),
+    )
+    settings = get_settings().model_copy(deep=True)
+    settings.memory.long_term.enabled = True
+    rewriter = _RecordingRewriteModel(
+        responses=["What is the wattage of the Philips BHD340/10 hair dryer?"],
+        seen_prompts=[],
+    )
+    deps = GraphDeps(settings=settings, fast_model=rewriter, memory_store=store)
+    rewrite = make_rewrite_node(deps.models, settings, memory_store_provider=deps.long_term_memory)
+    state = ConversationState(
+        customer_id="CUST-0005",
+        messages=[
+            HumanMessage(content="What is the wattage of the hair dryer I mentioned last week?")
+        ],
+    )
+    out = rewrite(state)
+    assert out["rewritten_query"] == "What is the wattage of the Philips BHD340/10 hair dryer?"
+    assert len(rewriter.seen_prompts) == 1
+    prompt_text = "\n".join(str(m.content) for m in rewriter.seen_prompts[0])
+    assert "Customer profile:" in prompt_text
+    assert "BHD340/10" in prompt_text
+    deps.close()
+    store.close()
+
+
+def test_turn1_skips_rewrite_when_no_customer_profile_exists() -> None:
+    store = _store()
+    settings = get_settings().model_copy(deep=True)
+    settings.memory.long_term.enabled = True
+    rewriter = _RecordingRewriteModel(responses=["should not be called"], seen_prompts=[])
+    deps = GraphDeps(settings=settings, fast_model=rewriter, memory_store=store)
+    rewrite = make_rewrite_node(deps.models, settings, memory_store_provider=deps.long_term_memory)
+    original = "What is your return policy?"
+    state = ConversationState(
+        customer_id="CUST-EMPTY",
+        messages=[HumanMessage(content=original)],
+    )
+    out = rewrite(state)
+    assert out["customer_profile"] is None
+    assert out["customer_profile_loaded"] is True
+    assert out["rewritten_query"] == original
+    assert rewriter.seen_prompts == []
+    deps.close()
+    store.close()
+
+
+def test_rewrite_prompt_allows_memory_hints_and_prefers_current_message() -> None:
+    from support_agent.graph.handoff import PROMPTS
+
+    text = (PROMPTS / "rewrite.md").read_text(encoding="utf-8").casefold()
+    assert "memory" in text
+    assert "prefer" in text or "override" in text or "current message" in text

@@ -131,6 +131,7 @@ def test_memory_long_writes_no_report_when_model_calls_failed(
 
     monkeypatch.setattr(memory_long_eval, "GraphDeps", _Deps)
     monkeypatch.setattr(memory_long_eval, "_run_one", dead)
+    monkeypatch.setattr(memory_long_eval.time, "sleep", lambda _: None)
     report, csv = tmp_path / "memory_long.md", tmp_path / "review.csv"
     argv = ["x", "--report", str(report), "--review-csv", str(csv)]
     monkeypatch.setattr(sys, "argv", [*argv, "--run-root", str(tmp_path / "runs")])
