@@ -3,9 +3,10 @@
 import argparse
 import sys
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field, field_validator
@@ -204,18 +205,26 @@ def evaluate(
 ERROR_FIELDS = ("classification_error_type", "retrieval_error_type", "answer_error_type")
 
 
+def item_dependency_error(
+    fields: Mapping[str, Any], handoff_reason: str | None, rules: GateRules | None = None
+) -> str | None:
+    """The dependency or model-call error an item's graph run hit, if any."""
+    agent_outcomes = rules.agent_outcome_errors if rules is not None else frozenset()
+    kinds = {str(fields[name]) for name in ERROR_FIELDS if fields.get(name)}
+    if (
+        handoff_reason in {"retrieval_error", "answer_error", "dependency_unavailable"}
+        and not kinds
+    ):
+        kinds = {handoff_reason}
+    return next(iter(sorted(kinds - agent_outcomes)), None)
+
+
 def dependency_errors(run: Run, rules: GateRules | None = None) -> Counter[str]:
     """Count items whose graph run hit a dependency or model-call error, by error type."""
-    agent_outcomes = rules.agent_outcome_errors if rules is not None else frozenset()
     errors: Counter[str] = Counter()
     for row in run.items:
-        kinds = {str(row.payload[name]) for name in ERROR_FIELDS if row.payload.get(name)}
-        if (
-            row.handoff_reason in {"retrieval_error", "answer_error", "dependency_unavailable"}
-            and not kinds
-        ):
-            kinds = {row.handoff_reason}
-        errors.update(sorted(kinds - agent_outcomes)[:1])
+        if (error := item_dependency_error(row.payload, row.handoff_reason, rules)) is not None:
+            errors[error] += 1
     return errors
 
 

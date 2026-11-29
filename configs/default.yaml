@@ -296,6 +296,11 @@ eval:
   multipart_min_overlap: 0.25  # minimum word Jaccard when part counts differ
   # Opt-in speed-ups for the real-model end-to-end evaluators (e2e_eval, multipart_eval).
   # Neither changes what a run measures, so both stay out of the run's config hash.
+  e2e_reruns:
+    # A provider or network error voids an item, which runs again from a fresh thread;
+    # an answer, refusal or handoff the agent chose is never rerun. See eval/e2e_eval.py.
+    max_attempts: 3
+    delay_s: 30
   e2e_speed:
     # Reuse cross-encoder logits from index.release.rerank_cache.path, keyed exactly as the
     # release-evidence path keys them. CLI: --rerank-cache / --no-rerank-cache.

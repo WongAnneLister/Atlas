@@ -75,6 +75,8 @@ class E2ERecord(BaseModel):
     retrieval_error_type: str | None = None
     answer_status: str | None = None
     answer_error_type: str | None = None
+    # Error types of earlier attempts of this item that a dependency error voided, in order.
+    discarded_attempts: list[str] = Field(default_factory=list)
     coverage: dict[str, Any] | None = None
     claims: list[E2EClaim] | None = None
     answer: str = ""

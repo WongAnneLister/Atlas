@@ -30,6 +30,7 @@ from eval.e2e_speed import (
     run_items,
     speed_options,
 )
+from eval.gate import item_dependency_error, load_rules
 from eval.intent_eval import runtime_versions, source_hash
 from eval.metrics import accepted
 from eval.run_health import INVALID_RUN_STATUS, invalid_run_message
@@ -42,7 +43,7 @@ from eval.run_record import (
     write_run,
 )
 from eval.thread_ids import EvalThreads
-from support_agent.config import REPO_ROOT, Settings, get_settings
+from support_agent.config import REPO_ROOT, E2ERerunSettings, Settings, get_settings
 from support_agent.data.doc_models import digest, write_text
 from support_agent.graph.build import build_graph
 from support_agent.graph.deps import GraphDeps
@@ -126,6 +127,31 @@ def _run_item(
         raise
     trace.finish(result)
     return result, time.perf_counter() - usage.started, usage
+
+
+def collect_with_reruns(
+    item: Any,
+    attempt: Callable[[str], E2ERecord],
+    thread_id: str,
+    reruns: E2ERerunSettings,
+    sleep: Callable[[float], None] = time.sleep,
+) -> E2ERecord:
+    """Run an item; a dependency error voids it and it runs again on a fresh thread.
+
+    An answer, refusal or handoff the agent chose is never rerun. The last attempt is kept
+    with its error, so the run-health check still counts it.
+    """
+    rules = load_rules()
+    discarded: list[str] = []
+    while True:
+        thread = thread_id if not discarded else f"{thread_id}:rerun{len(discarded)}"
+        record = attempt(thread)
+        error = item_dependency_error(record.model_dump(), record.handoff_reason, rules)
+        if error is None or len(discarded) + 1 >= reruns.max_attempts:
+            return record.model_copy(update={"discarded_attempts": discarded})
+        sys.stderr.write(f"Item {item.id} voided by {error}; running it again\n")
+        discarded.append(error)
+        sleep(reruns.delay_s)
 
 
 def _observed_parts(result: dict[str, Any]) -> list[E2EPart] | None:
@@ -403,8 +429,7 @@ def main(
     ):
         graph = build_graph(deps)
 
-        def collect(item: Any) -> E2ERecord:
-            thread_id = threads(args.split, item.id)
+        def attempt(item: Any, thread_id: str) -> E2ERecord:
             trace = (
                 tracing.start_turn(
                     settings,
@@ -420,6 +445,18 @@ def main(
                 graph, item, settings.evaluation.customer_id, thread_id, trace
             )
             return _record(item, result, latency, usage.first_token_at, usage.tokens(), usage)
+
+        # A chaos run injects the failures it measures, so nothing is rerun there.
+        reruns = (
+            E2ERerunSettings(max_attempts=1, delay_s=0)
+            if settings.chaos.enabled
+            else settings.eval.e2e_reruns
+        )
+
+        def collect(item: Any) -> E2ERecord:
+            return collect_with_reruns(
+                item, lambda thread: attempt(item, thread), threads(args.split, item.id), reruns
+            )
 
         def save(item: Any, record: E2ERecord) -> None:
             if record.build_id is not None and record.build_id != metadata.build_id:

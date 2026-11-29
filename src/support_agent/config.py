@@ -295,6 +295,13 @@ class EvalStatsSettings(BaseModel):
     alpha: float = Field(gt=0, lt=1)
 
 
+class E2ERerunSettings(BaseModel):
+    """An item whose graph run hit a dependency error is run again from the start."""
+
+    max_attempts: int = Field(ge=1)
+    delay_s: float = Field(ge=0)
+
+
 class E2ESpeedSettings(BaseModel):
     """Evaluator speed-ups that must not change a measured value."""
 
@@ -353,6 +360,7 @@ class EvalPlatformSettings(BaseModel):
     stats: EvalStatsSettings
     multipart_min_overlap: float = Field(gt=0, le=1)
     e2e_speed: E2ESpeedSettings
+    e2e_reruns: E2ERerunSettings
     claims: ClaimSamplingSettings
     sim: SimSettings
 

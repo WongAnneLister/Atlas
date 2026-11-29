@@ -37,6 +37,7 @@ def test_e2e_refuses_to_report_a_run_where_every_model_call_failed(
     (tmp_path / "manifest.json").write_text('{"corpus_hash": "corpus-hash"}')
     settings = _settings(tmp_path)
     settings.evaluation.sets_dir = str(tmp_path)
+    settings.eval.e2e_reruns.delay_s = 0  # every attempt fails; the run is still refused
     monkeypatch.setattr(e2e_eval, "get_settings", lambda: settings)
     monkeypatch.setattr(e2e_eval, "is_dirty", lambda: False)
     monkeypatch.setattr(e2e_eval, "_git_sha", lambda: "clean-sha")

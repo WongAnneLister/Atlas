@@ -26,6 +26,9 @@ def diagnostic_lines(records: list[E2ERecord]) -> list[str]:
         "Invalid evidence quotes": sum(r.answer_status == "invalid_evidence" for r in records),
         "Invalid citations": sum(r.answer_status == "invalid_citation" for r in records),
         "Diagnostic fields unavailable": sum(r.classification_failed is None for r in records),
+        "Rerun after a dependency error (attempts discarded)": sum(
+            bool(r.discarded_attempts) for r in records
+        ),
     }
     lines = [
         "",
