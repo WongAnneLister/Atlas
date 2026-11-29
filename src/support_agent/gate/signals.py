@@ -24,10 +24,14 @@ _NAME_TOKEN = re.compile(r"[^\W_][\w'\u2019&+/-]*|[^\w\s]+", re.UNICODE)
 # "Flipkart's" names Flipkart: without this the entity became "flipkart s", which no store
 # filter or evidence text matches, so a plain store question failed the gate.
 _POSSESSIVE = re.compile(r"['\u2019]s?$", re.IGNORECASE)
+# Apply the same possessive stripping when normalising evidence text so multi-word
+# possessive phrases ("Flipkart's Customer Care", "PhonePe's UPI") match symmetrically.
+_POSSESSIVE_NORM = re.compile(r"(?<=\w)['\u2019]s\b", re.IGNORECASE)
 
 
 def _normalise(text: str) -> str:
-    model_normalised = normalise_model_numbers(unicodedata.normalize("NFKC", text))
+    cleaned = _POSSESSIVE_NORM.sub("", unicodedata.normalize("NFKC", text))
+    model_normalised = normalise_model_numbers(cleaned)
     return " ".join(_WORD.findall(model_normalised.casefold()))
 
 

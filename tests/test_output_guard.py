@@ -246,6 +246,35 @@ def test_credit_card_is_a_payment_method_not_a_credit(tmp_path: Path) -> None:
         answer="You'll need to pay the total amount as per your credit card billing cycle."
     )
     assert not guard.unbacked_commitment(state)
+    assert not guard.unbacked_commitment(
+        state.model_copy(
+            update={"answer": "You'll enter the CVV on the credit or debit card option."}
+        )
+    )
     assert guard.unbacked_commitment(
         state.model_copy(update={"answer": "You'll get a store credit on your next order."})
     )
+
+
+def test_unrelated_negation_in_another_faq_does_not_block_a_cited_policy(tmp_path: Path) -> None:
+    # 2026-11-29 (colloquial-a8161eb7 / colloquial-1fc19a21): a chunk-wide negation check
+    # rejected verbatim refund FAQs whenever another FAQ in the same 512-token chunk said "not be".
+    guard = checks(tmp_path)
+    chunk_text = (
+        "Yes, you can return a product purchased with a discount code. "
+        "The refund will be processed based on the amount paid after the discount.\n\n"
+        "Damage due to improper use may not be eligible for a return."
+    )
+    answer = (
+        "Yes, you can return a product purchased with a discount code, and "
+        "the refund will be processed based on the amount paid after the discount. [1]"
+    )
+    assert not guard.unbacked_commitment(_cited(chunk_text, answer))
+    # A negated clause still never backs a commitment, even with another promise nearby.
+    denied = "We cannot offer a $50 discount.\n\nYour order will ship within 5 days."
+    assert guard.unbacked_commitment(_cited(denied, "We will offer a $50 discount. [1]"))
+    but_denied = "We will process your return, but we cannot issue a refund."
+    assert guard.unbacked_commitment(_cited(but_denied, "We will issue a refund. [1]"))
+    # Separate FAQ paragraphs must not mix terms across paragraphs to back an invented promise.
+    split_faqs = "You can apply a discount code at checkout.\n\nOrders over $50 will ship free."
+    assert guard.unbacked_commitment(_cited(split_faqs, "We will give you a $50 discount. [1]"))

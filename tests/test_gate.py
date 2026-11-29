@@ -145,6 +145,30 @@ def test_a_possessive_store_name_is_the_store_not_a_missing_entity() -> None:
     assert vetoed.reason == "key_terms_absent"
 
 
+def test_possessive_entity_phrase_matches_possessive_evidence_text() -> None:
+    # 2026-11-29 (cross_doc-ef5f3a1c): stripping 's only on the query produced
+    # "flipkart customer care", which missed "flipkart s customer care" in the chunk.
+    settings = Settings().gate
+    install = [
+        chunk(
+            "install",
+            "Regarding “Should I call Flipkart's Customer Care for installation?”: "
+            "No, installation is arranged automatically by the seller.",
+            0.99,
+        )
+    ]
+    query = "For Flipkart, Should I call Flipkart's Customer Care for installation?"
+    assert key_hit(query, install, settings) == 1.0
+    assert evaluate(query, install, settings, allow_untuned=True).passed
+
+    upi = [chunk("upi", "PhonePe's UPI is accepted at checkout.", 0.99)]
+    assert evaluate("Is PhonePe's UPI accepted?", upi, settings, allow_untuned=True).passed
+    assert (
+        evaluate("Do you accept Venmo's QR code?", upi, settings, allow_untuned=True).reason
+        == "key_terms_absent"
+    )
+
+
 def test_entity_terms_are_off_in_legacy_mode() -> None:
     assert specific_terms("Can I pay with Venmo?", legacy_gate()) == []
 

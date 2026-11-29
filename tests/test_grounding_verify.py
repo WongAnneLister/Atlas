@@ -46,8 +46,8 @@ UNSUPPORTED = {"number": 3, "verdict": "partial"}
 def verifier(monkeypatch: pytest.MonkeyPatch, model: Any, rows: list[dict[str, Any]]) -> list:
     calls = []
 
-    def structured(site, role, schema, messages, *, recover):
-        calls.append((site, role, messages, recover))
+    def structured(site, role, schema, messages, *, recover, retry=None):
+        calls.append((site, role, messages, recover, retry))
         return ParsedResponse(schema.model_validate({"verdicts": rows}), "fixture"), None
 
     monkeypatch.setattr(model, "structured", structured)
@@ -61,8 +61,8 @@ def test_one_verifier_call_preserves_each_claims_context_and_citations(
         calls = verifier(monkeypatch, deps.models, [UNSUPPORTED, SUPPORT])
         result = verify_claims(deps.models, "fast", claims())
 
-    [(site, role, messages, recover)] = calls
-    assert (site, role, recover) == ("verify", "fast", False)
+    [(site, role, messages, recover, retry)] = calls
+    assert (site, role, recover, retry) == ("verify", "fast", False, True)
     instructions, payload = messages
     assert isinstance(instructions, SystemMessage)
     assert isinstance(payload, HumanMessage)
@@ -198,7 +198,7 @@ def _budgeted(settings: Settings, claims_: list[Claim], fits: int) -> None:
 def _echo_verdicts(monkeypatch: pytest.MonkeyPatch, model: Any) -> list[list[int]]:
     batches: list[list[int]] = []
 
-    def structured(site, role, schema, messages, *, recover):
+    def structured(site, role, schema, messages, *, recover, retry=None):
         numbers = [row["number"] for row in json.loads(messages[-1].content)]
         batches.append(numbers)
         rows = [{"number": n, "verdict": "partial"} for n in numbers]
@@ -233,3 +233,95 @@ def test_one_claim_over_budget_still_fails_closed(monkeypatch: pytest.MonkeyPatc
         with pytest.raises(ContextOverflow):
             verify_claims(deps.models, "fast", batch)
     assert calls == []
+
+
+def test_verifier_retries_transient_errors_without_repair_or_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 2026-11-29: verify passed recover=False, which disabled transient transport retries;
+    # a single dropped connection failed closed with attempts=1, retries=0.
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+    from langchain_core.messages import AIMessage
+    from langchain_core.runnables import RunnableLambda
+    from pydantic import Field
+
+    from support_agent.reliability.events import collect_events
+    from support_agent.reliability.structured import StructuredOutputError
+
+    class FakeVerifierModel(FakeListChatModel):
+        outputs: list[Any] = Field(default_factory=list)
+
+        def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
+            def invoke(_messages: Any) -> dict[str, Any]:
+                item = self.outputs.pop(0)
+                if isinstance(item, Exception):
+                    raise item
+                return {
+                    "parsed": schema.model_validate(item),
+                    "raw": AIMessage(content=""),
+                    "parsing_error": None,
+                }
+
+            return RunnableLambda(invoke)
+
+    for key in ("LLM_PROVIDER", "LLM_FAST_MODEL", "LLM_MAIN_MODEL"):
+        monkeypatch.delenv(key, raising=False)
+    settings = Settings()
+    settings.llm.fast_model = "primary"
+    settings.llm.fallbacks.fast = ["secondary"]
+    settings.reliability.retry.base_delay_s = 0
+    settings.reliability.retry.max_delay_s = 0
+
+    model = FakeVerifierModel(
+        responses=["unused"],
+        outputs=[ConnectionError("dropped"), {"verdicts": [SUPPORT, UNSUPPORTED]}],
+    )
+    with GraphDeps(settings, fast_model=model) as deps, collect_events() as events:
+        result = verify_claims(deps.models, "fast", claims())
+    assert {n: row.verdict for n, row in result.items()} == {1: "supported", 3: "partial"}
+    [event] = events
+    assert (event.call_site, event.attempts, event.retries, event.fell_back) == (
+        "verify",
+        2,
+        1,
+        False,
+    )
+
+    # Structurally invalid verdicts must still fail closed with neither retry nor repair.
+    bad_model = FakeVerifierModel(
+        responses=["unused"],
+        outputs=[{"verdicts": [{"number": 1, "verdict": "unknown"}]}, {"verdicts": [SUPPORT]}],
+    )
+    with (
+        GraphDeps(settings, fast_model=bad_model) as deps,
+        collect_events() as events,
+        pytest.raises(StructuredOutputError),
+    ):
+        verify_claims(deps.models, "fast", claims())
+    [event] = events
+    assert (event.attempts, event.retries, event.repaired, event.fell_back) == (1, 0, False, False)
+
+    # Exhausting retries must not fall back to a secondary model.
+    fallback_called = False
+
+    def fail_if_fallback(*args: Any, **kwargs: Any) -> Any:
+        nonlocal fallback_called
+        fallback_called = True
+        raise AssertionError("Verifier must not fall back")
+
+    monkeypatch.setattr("support_agent.graph.deps.get_chat_model", fail_if_fallback)
+    down = FakeVerifierModel(
+        responses=["unused"],
+        outputs=[ConnectionError("down")] * settings.reliability.retry.max_attempts,
+    )
+    with (
+        GraphDeps(settings, fast_model=down) as deps,
+        collect_events() as events,
+        pytest.raises(ConnectionError),
+    ):
+        verify_claims(deps.models, "fast", claims())
+    assert not fallback_called
+    [event] = events
+    assert event.attempts == settings.reliability.retry.max_attempts
+    assert event.retries == settings.reliability.retry.max_attempts - 1
+    assert not event.fell_back

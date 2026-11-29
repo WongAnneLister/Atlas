@@ -25,8 +25,8 @@ _TERMS = {
     "refund": re.compile(r"\brefund(?:ed|s)?\b", re.IGNORECASE),
     "compensation": re.compile(r"\bcompensat\w*\b", re.IGNORECASE),
     "discount": re.compile(r"\bdiscount\w*\b", re.IGNORECASE),
-    # "credit card" names a payment method, not money credited to the customer.
-    "credit": re.compile(r"\bcredit(?:ed|s)?\b(?!\s+cards?\b)", re.IGNORECASE),
+    # "credit card" and "credit or debit card" name payment methods, not store credit.
+    "credit": re.compile(r"\bcredit(?:ed|s)?\b(?!\s+(?:or\s+debit\s+)?cards?\b)", re.IGNORECASE),
     "delivery": re.compile(r"\b(?:arriv\w*|deliver\w*)\b", re.IGNORECASE),
 }
 _PROMISE = re.compile(
@@ -75,19 +75,29 @@ def _backed(sentence: str, kinds: set[str], sources: list[str]) -> bool:
         for match in pattern.finditer(_MARKER.sub("", sentence))
     }
     for evidence in sources:
-        normalized = _normal(evidence.replace("_", " "))
-        observed = {
-            _normal(match.group())
-            for pattern in (_NUMERIC, _DATE)
-            for match in pattern.finditer(normalized)
-        }
-        if (
-            _PROMISE.search(normalized)
-            and not _NEGATION.search(normalized)
-            and quantities <= observed
-            and all(_TERMS[kind].search(normalized) for kind in kinds)
-        ):
-            return True
+        # Check affirmative clauses inside each paragraph so an unrelated negation in
+        # another FAQ of the same chunk cannot reject a verbatim cited policy, while
+        # negated clauses never back a promise and separate FAQs cannot mix terms.
+        for paragraph in re.split(r"\n\s*\n", evidence):
+            affirmative = " ".join(
+                normalized
+                for ev_sentence in answer_sentences(paragraph)
+                for clause in _CLAUSE.split(ev_sentence)
+                if not _NEGATION.search(normalized := _normal(clause.replace("_", " ")))
+            )
+            if not affirmative:
+                continue
+            observed = {
+                _normal(match.group())
+                for pattern in (_NUMERIC, _DATE)
+                for match in pattern.finditer(affirmative)
+            }
+            if (
+                _PROMISE.search(affirmative)
+                and quantities <= observed
+                and all(_TERMS[kind].search(affirmative) for kind in kinds)
+            ):
+                return True
     return False
 
 

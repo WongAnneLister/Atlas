@@ -140,6 +140,7 @@ class ReliableModels:
         messages: BuiltContext | Sequence[BaseMessage],
         *,
         recover: bool = True,
+        retry: bool | None = None,
     ) -> tuple[ParsedResponse[SchemaT], ReliabilityEvent]:
         built = messages if isinstance(messages, BuiltContext) else None
         raw_messages: Sequence[BaseMessage] = built.messages if built is not None else messages  # type: ignore[assignment]
@@ -162,7 +163,9 @@ class ReliableModels:
                 captured_raw.append(response["raw"])
             return parse_response(schema, response)
 
-        result, event = self._call(call_site, role, raw_messages, operation, recover=recover)
+        result, event = self._call(
+            call_site, role, raw_messages, operation, recover=recover, retry=retry
+        )
         if built is not None:
             self._record_context(built, captured_raw[-1] if captured_raw else None)
         return result, event
@@ -200,11 +203,13 @@ class ReliableModels:
         operation: Operation[T],
         *,
         recover: bool = True,
+        retry: bool | None = None,
     ) -> tuple[T, ReliabilityEvent]:
         settings = self._deps.settings
         policy = settings.reliability.retry
         primary = self._deps.primary_model_name(role)
         fallbacks = getattr(settings.llm.fallbacks, role) if recover else ()
+        should_retry = recover if retry is None else retry
         chain = tuple(dict.fromkeys((primary, *fallbacks)))
         call = _ModelCall(
             site=call_site,
@@ -221,7 +226,7 @@ class ReliableModels:
             return self._attempt(call, operation, messages, remaining)
 
         def run() -> T:
-            if not recover:
+            if not should_retry:
                 return attempt(call.deadline - monotonic())
             return retry_call(attempt, policy=policy, is_idempotent=True, deadline=call.deadline)
 

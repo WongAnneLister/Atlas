@@ -83,12 +83,15 @@ def _verify_batch(
         task_prompt=_PROMPT.read_text(encoding="utf-8"),
         user_text=json.dumps(payload, ensure_ascii=False),
     )
+    # Retry transient transport errors on the primary verifier; keep repair and model
+    # fallbacks off so structurally invalid verdicts still fail closed immediately.
     response, _ = models.structured(
         "verify",
         role,
         VerificationBatch,
         built,
         recover=False,
+        retry=True,
     )
     results = {verdict.number: verdict for verdict in response.value.verdicts}
     if len(results) != len(response.value.verdicts) or results.keys() != by_number.keys():
