@@ -127,3 +127,13 @@ keep conditions are unchanged. If they fail under DeepSeek, heading is reverted 
   DeepSeek API (`api.deepseek.com`, model `deepseek-flash`) replaces the relay; a probe
   passed 12/12 calls at concurrency 6. Step 4 repeats with both arms in parallel, 3
   workers each, served 30 s timeouts.
+- DeepSeek step 4 at `000cce8` (official API, 3 workers per arm, served timeouts), valid:
+  false accept 0/30 both; false reject 12.50% to 13.33% (CI [-4.2, +5.8] points);
+  citation validity 0.8653 to 0.8681; MRR@5 0.9792 to 0.9917; none significant
+  (`dev_e2e_compare_deepseek.md`). Release gate for heading passed
+  (`gate_heading_deepseek.md`). The keep conditions hold on DeepSeek too.
+- Step 5, test e2e once at `000cce8` (`eval/reports/e2e.md`, run
+  `e2e-test-20261129-000cce8f-4b4db6d0`): false accept 0/30, false reject 12.50%,
+  citation validity 0.8403; against the 13f test run (`test_e2e_compare_13f.md`, other code
+  too) false reject +3.3 points (not significant) and citation validity worse. Reported as
+  measured; it does not change the decision.

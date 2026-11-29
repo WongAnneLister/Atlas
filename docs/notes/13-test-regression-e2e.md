@@ -9,7 +9,7 @@ Many parts changed since the headline numbers were made. The README still showed
 **Number**
 False reject fell to 9.17%, which is 11 of 120. No-answer false accepts stayed at 0 of 30. Recall at 5 is 0.9833.
 
-Source: eval/reports/e2e.md
+Source: eval/reports/archive/e2e-42cf10d.md
 
 **Trade-off**
 One run is noisy, and the paired change against the last run is not significant. Latency cannot be compared with older runs. Two good answers were blocked by the output guard.

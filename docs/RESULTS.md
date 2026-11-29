@@ -14,13 +14,13 @@ show how much uncertainty remains. See [the eval platform guide](EVAL_PLATFORM.m
 | Eval | Metric | Estimate and interval | Source |
 |---|---|---|---|
 | Full graph · test | false_accept | 0/30 · 0.00% [0.00%, 0.00%] (upper bounds: 10.0% rule of three, 11.4% Wilson) | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | false_reject | 11/120 · 9.17% [4.17%, 15.00%] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | pass_rate | 109/150 · 72.67% [65.33%, 80.00%] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | graph_recall_at_5 | 98.33% [95.83%, 100.00%] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | graph_mrr_at_5 | 97.71% [94.79%, 100.00%] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | citation_validity | 88.47% [83.05%, 93.47%] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | latency_p50 | 4.2043 [3.8986, 4.5267] | [`e2e.md`](../eval/reports/e2e.md) |
-| Full graph · test | latency_p95 | 12.0432 [8.2355, 23.0948] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | false_reject | 15/120 · 12.50% [6.67%, 19.17%] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | pass_rate | 105/150 · 70.00% [62.67%, 77.33%] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | graph_recall_at_5 | 96.67% [93.33%, 99.17%] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | graph_mrr_at_5 | 96.67% [93.33%, 99.17%] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | citation_validity | 84.03% [77.50%, 89.86%] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | latency_p50 | 9.8926 [6.8151, 12.4537] | [`e2e.md`](../eval/reports/e2e.md) |
+| Full graph · test | latency_p95 | 31.6501 [28.9993, 42.6859] | [`e2e.md`](../eval/reports/e2e.md) |
 | Evidence gate alone | dev.false_accept | 0/30 · 0.00% [0.00%, 0.00%] (upper bounds: 10.0% rule of three, 11.4% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
 | Evidence gate alone | dev.false_reject | 0/120 · 0.00% [0.00%, 0.00%] (upper bounds: 2.5% rule of three, 3.1% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
 | Evidence gate alone | test.false_accept | 0/30 · 0.00% [0.00%, 0.00%] (upper bounds: 10.0% rule of three, 11.4% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
