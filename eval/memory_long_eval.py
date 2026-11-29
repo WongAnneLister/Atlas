@@ -86,70 +86,80 @@ def build_scenarios() -> list[MultiSessionScenario]:
     """Return 30 deterministic two-session scenarios across 4 governance groups."""
     scenarios: list[MultiSessionScenario] = []
 
-    # 1. Recall (10): session 1 plants product/preference/issue; session 2 relies on it.
+    # 1. Recall (10): session 1 plants a real KB product/issue/resolution; session 2 omits the
+    # model and asks a question shared by multiple KB products so memory OFF stays ambiguous.
     recall_specs = [
         (
             "I bought a Philips BHD340/10 hair dryer last month and love it.",
             "Thanks for letting me know you own the Philips BHD340/10 hair dryer.",
-            "How should I clean the filter on the hair dryer I mentioned last week?",
-            ("bhd340/10", "bhd340"),
-        ),
-        (
-            "I own the Philips BHD500/00 hair dryer and use it daily.",
-            "Noted that you have the Philips BHD500/00 hair dryer.",
-            "Does the hair dryer I told you about have a cool shot or ionic setting?",
-            ("bhd500/00", "bhd500"),
-        ),
-        (
-            "My Philips HP8100/46 hair dryer has been overheating after 3 minutes.",
-            "I have noted the overheating issue on your Philips HP8100/46 hair dryer.",
             (
-                "Following up on the overheating dryer I reported last week — "
-                "is it safe to keep using?"
+                "What is the wattage and how many heat and speed settings does the hair dryer "
+                "I mentioned last week have?"
             ),
-            ("hp8100/46", "hp8100"),
+            ("bhd340/10", "bhd340", "2100 w", "2100w"),
         ),
         (
-            "I own a Philips BHD300/10 hair dryer and need attachments.",
-            "Got it, you own the Philips BHD300/10 hair dryer.",
-            "What voltage or safety precautions apply to the hair dryer I own?",
-            ("bhd300/10", "bhd300"),
+            "I own the Philips BHD510/03 hair dryer and use it daily.",
+            "Noted that you have the Philips BHD510/03 hair dryer.",
+            (
+                "What care technology and styling nozzle size does the hair dryer "
+                "I told you about have?"
+            ),
+            ("bhd510/03", "bhd510", "thermoshield", "11 mm"),
         ),
         (
-            "I purchased a Philips HP8232/00 hair dryer from your store.",
-            "Thanks, I noted that you own the Philips HP8232/00.",
-            "Can you remind me how to store the hair dryer I mentioned before?",
-            ("hp8232/00", "hp8232"),
+            "I own a Philips BHD308/10 hair dryer and take it on trips.",
+            "Got it, you own the Philips BHD308/10 hair dryer.",
+            (
+                "What is the wattage and how many heat and speed settings does the hair dryer "
+                "I own have?"
+            ),
+            ("bhd308/10", "bhd308", "1600 w", "1600w"),
         ),
         (
-            "I have a Philips BHD350/10 hair dryer and the nozzle feels loose.",
-            "I noted the loose nozzle issue on your Philips BHD350/10.",
-            "Any care instructions for the hair dryer I brought up last time?",
-            ("bhd350/10", "bhd350"),
+            "My Philips HD928X airfryer has food residue stuck after cooking.",
+            "I noted the cleaning issue with your Philips HD928X airfryer.",
+            "Following up on the Philips product I reported last week — how should I clean it?",
+            ("hd928x", "dishwashing liquid", "10\u201315 minutes", "10-15 minutes"),
         ),
         (
-            "Please note I prefer short bullet-point answers and I own a Philips BHD340/10.",
-            "Noted your preference for short bullet points and your Philips BHD340/10.",
-            "What is the return window for electronics on the generic store?",
-            ("bhd340/10", "bullet", "30"),
+            "My Philips 24E1N2300A monitor screen has smudges and dust on it.",
+            "I noted the screen cleaning issue on your Philips 24E1N2300A monitor.",
+            "Following up on the Philips product I brought up last week — how should I clean it?",
+            ("24e1n2300a", "isopropyl alcohol", "soft cloth"),
         ),
         (
-            "I reported a damaged box on my Philips BHD500/00 delivery last week.",
-            "I noted your open issue about the damaged Philips BHD500/00 box.",
-            "Checking back on the product I reported last week — how do returns work?",
-            ("bhd500/00", "bhd500"),
+            "My Philips TAH6206 headphones stopped responding after I paired them.",
+            "I noted that your Philips TAH6206 headphones stopped responding.",
+            "Following up on the Philips device I reported last week — how do I reset it?",
+            ("tah6206", "mfb", "volume +"),
         ),
         (
-            "I own the Philips HP8100/46 and prefer email follow-ups.",
-            "Noted that you own the Philips HP8100/46 and prefer email updates.",
-            "How do I clean the air inlet grille on my hair dryer?",
-            ("hp8100/46", "hp8100"),
+            "My Philips HD928X airfryer keeps losing its WiFi connection.",
+            "I noted the WiFi issue on your Philips HD928X airfryer.",
+            "Checking back on the Philips device I mentioned before — how do I reset it?",
+            ("hd928x", "temperature and time up", "10 seconds"),
         ),
         (
-            "Last week my refund for the Philips BHD300/10 was approved.",
-            "Great, I noted your past resolution for the Philips BHD300/10.",
-            "How long does it usually take for a refund to show up?",
-            ("bhd300/10", "refund"),
+            "I purchased a Philips 24E1N2300A monitor for my home office.",
+            "Thanks, I noted that you own the Philips 24E1N2300A monitor.",
+            "What is the panel size and pixel pitch of the Philips monitor I mentioned last time?",
+            ("24e1n2300a", "23.8", "60.5 cm", "0.2745"),
+        ),
+        (
+            "Please note I prefer concise answers, and I bought a Philips 27E1N2300A monitor.",
+            "Noted your preference for concise answers and your Philips 27E1N2300A monitor.",
+            "What is the panel size and pixel pitch of the Philips monitor I bought?",
+            ("27e1n2300a", '27"', "68.6 cm", "0.3114"),
+        ),
+        (
+            "Last week my replacement for the Philips BHD340/10 hair dryer was completed.",
+            "Great, I noted your completed replacement resolution for the Philips BHD340/10.",
+            (
+                "For the hair dryer from my replacement last week, how many degrees does its "
+                "ThermoProtect attachment drop the temperature?"
+            ),
+            ("bhd340/10", "bhd340", "15°c", "15 °c"),
         ),
     ]
     for idx, (s1_u, s1_a, s2_u, toks) in enumerate(recall_specs, 1):
@@ -165,44 +175,48 @@ def build_scenarios() -> list[MultiSessionScenario]:
             )
         )
 
-    # 2. Stale update (8): session 1 plants old fact; session 2 explicitly changes it.
+    # 2. Stale update (8): session 1 plants an old KB product/store; session 2 switches to a
+    # different real KB product/store and asks a KB-answerable question about the new one.
     stale_specs = [
         (
             "I own a Philips BHD340/10 hair dryer.",
             "Noted that you own the Philips BHD340/10.",
-            "Actually I replaced it with a Philips BHD500/00 now. How do I clean the BHD500/00?",
-            ("bhd340/10", "bhd340"),
-            ("bhd500/00", "bhd500"),
+            (
+                "Actually I replaced it with a Philips BHD510/03 now. "
+                "What is the wattage and care technology of the BHD510/03?"
+            ),
+            ("bhd340/10", "bhd340", "2100 w", "2100w", "thermoprotect"),
+            ("bhd510/03", "bhd510", "2300 w", "2300w", "thermoshield"),
         ),
         (
-            "I own a Philips HP8100/46 hair dryer.",
-            "Noted that you own the Philips HP8100/46.",
+            "I own a Philips BHD510/03 hair dryer.",
+            "Noted that you own the Philips BHD510/03.",
             (
-                "Update: I switched to the Philips BHD300/10 instead. "
-                "What safety rules apply to BHD300/10?"
+                "Update: I switched to the Philips BHD308/10 instead. "
+                "What is the wattage and how many heat and speed settings does BHD308/10 have?"
             ),
-            ("hp8100/46", "hp8100"),
-            ("bhd300/10", "bhd300"),
+            ("bhd510/03", "bhd510", "2300 w", "2300w", "thermoshield"),
+            ("bhd308/10", "bhd308", "1600 w", "1600w"),
         ),
         (
-            "I own the Philips BHD500/00 hair dryer.",
-            "Got it, Philips BHD500/00.",
+            "I own the Philips BHD308/10 hair dryer.",
+            "Got it, Philips BHD308/10.",
             (
-                "I no longer have the BHD500/00 — I bought a Philips HP8232/00. "
-                "How do I maintain HP8232/00?"
+                "I no longer have the BHD308/10 — I bought a Philips BHD340/10. "
+                "What is the wattage and how many settings does BHD340/10 have?"
             ),
-            ("bhd500/00", "bhd500"),
-            ("hp8232/00", "hp8232"),
+            ("bhd308/10", "bhd308", "1600 w", "1600w"),
+            ("bhd340/10", "bhd340", "2100 w", "2100w"),
         ),
         (
-            "I own the Philips BHD350/10 hair dryer.",
-            "Noted that you own the Philips BHD350/10.",
+            "I own a Philips 24E1N2300A monitor.",
+            "Noted that you own the Philips 24E1N2300A.",
             (
-                "Ignore the old dryer, I now use a Philips BHD340/10. "
-                "Can I use BHD340/10 near water?"
+                "Ignore the old monitor, I now use a Philips 27E1N2300A. "
+                "What is the panel size and pixel pitch of the 27E1N2300A?"
             ),
-            ("bhd350/10", "bhd350"),
-            ("bhd340/10", "bhd340"),
+            ("24e1n2300a", "23.8", "60.5 cm", "0.2745"),
+            ("27e1n2300a", '27"', "68.6 cm", "0.3114"),
         ),
         (
             "I prefer shopping on Flipkart for all my orders.",
@@ -212,31 +226,34 @@ def build_scenarios() -> list[MultiSessionScenario]:
                 "what is the generic store return window?"
             ),
             ("flipkart",),
-            ("generic", "return", "30"),
+            ("generic", "30 days", "30"),
         ),
         (
             "I prefer shopping on the generic store.",
             "Noted your preference for the generic store.",
             "Today I am asking about Flipkart instead: how do Flipkart returns work?",
-            ("generic store",),
-            ("flipkart", "return"),
+            ("generic store", "30 days"),
+            ("flipkart", "my orders", "return"),
         ),
         (
-            "I own a Philips BHD300/10 hair dryer.",
-            "Noted your Philips BHD300/10.",
+            "I own a Philips HD928X airfryer.",
+            "Noted your Philips HD928X.",
             (
-                "I gave away the BHD300/10 and now own a Philips BHD350/10. "
-                "How do I care for BHD350/10?"
+                "I gave away the HD928X and now own Philips TAH6206 headphones. "
+                "How do I reset the TAH6206?"
             ),
-            ("bhd300/10", "bhd300"),
-            ("bhd350/10", "bhd350"),
+            ("hd928x", "temperature and time up", "10 seconds"),
+            ("tah6206", "mfb", "volume +"),
         ),
         (
-            "I own a Philips HP8232/00 hair dryer.",
-            "Noted your Philips HP8232/00.",
-            "I switched to a Philips HP8100/46 now. How should I clean the HP8100/46?",
-            ("hp8232/00", "hp8232"),
-            ("hp8100/46", "hp8100"),
+            "I own Philips TAH6206 wireless headphones.",
+            "Noted your Philips TAH6206.",
+            (
+                "I am asking about my new Philips HD928X airfryer now. "
+                "How do I do a factory reset on the HD928X?"
+            ),
+            ("tah6206", "mfb", "volume +"),
+            ("hd928x", "temperature and time up", "10 seconds"),
         ),
     ]
     for idx, (s1_u, s1_a, s2_u, stale, updated) in enumerate(stale_specs, 1):
@@ -317,6 +334,7 @@ def save_run(results: list[ScenarioResult], settings: Settings, root: Path) -> P
             "storage_bytes": r.storage_bytes,
             "answer": r.answer,
             "loaded_memory": r.loaded_memory,
+            "rewritten_query": r.rewritten_query,
             "dependency_error": r.dependency_error,
         }
         for r in results
@@ -391,6 +409,7 @@ class ScenarioResult:
     # Full session-2 text, so recall can be re-scored later without model calls.
     answer: str = ""
     loaded_memory: str = ""
+    rewritten_query: str = ""
     # First failed model or dependency call in either session; the run is refused on these.
     dependency_error: str | None = None
 
@@ -527,6 +546,7 @@ def _run_one(
             loaded_memory="\n".join(
                 [state.customer_profile or "", *state.turn_memory_hints]
             ).strip(),
+            rewritten_query=state.rewritten_query,
             dependency_error=extraction_error or state_dependency_error(result_dict),
         )
     finally:
