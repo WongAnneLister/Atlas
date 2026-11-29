@@ -112,3 +112,18 @@ with DeepSeek before step 5: dev e2e for A (text, 0.15) and B (heading, 0.31), p
 then the release gate for B, with the served 30 s timeouts (no `eval-timeouts.env`). The
 keep conditions are unchanged. If they fail under DeepSeek, heading is reverted to the
 `text` default and the threshold to the text arm's sweep value.
+- DeepSeek step 4, first attempt at `c65abab` (both arms in parallel, 3 workers each):
+  **refused** by the run-health guard within a minute. The relay answered HTTP 503
+  `no_healthy_account` ("all accounts are temporarily unavailable") under load, the agent's
+  quick retries ran out and the circuit breaker opened for the rest of the run. A probe
+  right after: 12/12 calls passed at concurrency 2, 16/18 at 3, 9/24 at 4. Repeated with
+  1 worker per arm (2 concurrent in total), both arms at the same time.
+- DeepSeek step 4, second attempt at `c65abab` (1 worker per arm): arm A **refused**
+  (exit 3 after 19 minutes: dependency errors on 73/150 items, 70 of them `CircuitOpen`
+  after a burst of relay 503s, timeouts and connection drops opened the breaker); arm B
+  **stopped by me** at 70/150 with 5 relay errors already (over the 5% limit). The relay
+  is not stable enough for a valid run at this load.
+- Endpoint change (author's choice, before any valid DeepSeek result): the official
+  DeepSeek API (`api.deepseek.com`, model `deepseek-flash`) replaces the relay; a probe
+  passed 12/12 calls at concurrency 6. Step 4 repeats with both arms in parallel, 3
+  workers each, served 30 s timeouts.
