@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import os
 import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +24,7 @@ from support_agent.data.doc_models import digest, json_text, write_text
 from support_agent.graph.intents import INTENT_TO_PATH, Intent
 from support_agent.graph.intents import Path as Route
 from support_agent.graph.nodes.classify import Classifier
-from support_agent.llm import get_chat_model
+from support_agent.llm import get_chat_model, resolve_model, resolve_role_model_kwargs
 
 
 class RoutingItem(BaseModel):
@@ -133,6 +132,7 @@ def main(argv: list[str] | None = None) -> int:
     if not items or len({i.id for i in items}) != len(items):
         raise ValueError("Routing experiment needs unique nonempty items")
     prompt = (REPO_ROOT / args.prompt).read_text()
+    fast_model, fast_provider = resolve_model("fast", settings.llm)
     metadata = {
         "git_sha": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True
@@ -153,9 +153,12 @@ def main(argv: list[str] | None = None) -> int:
         "prompt_path": str(args.prompt),
         "split": "dev plus authored controls",
         "date": datetime.now(UTC).isoformat(),
-        "provider": os.environ.get("LLM_PROVIDER") or settings.llm.provider,
-        "model": os.environ.get("LLM_FAST_MODEL") or settings.llm.fast_model,
-        "model_options": {"temperature": settings.llm.temperature, **settings.llm.model_kwargs},
+        "provider": fast_provider,
+        "model": fast_model,
+        "model_options": {
+            "temperature": settings.llm.temperature,
+            **resolve_role_model_kwargs("fast", settings.llm),
+        },
         "dataset_versions": {s.name: s.repo_id + "@" + s.revision for s in settings.data.sources},
         "runtime": runtime_versions(),
     }

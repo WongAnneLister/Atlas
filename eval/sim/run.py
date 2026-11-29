@@ -35,7 +35,13 @@ from eval.sim.order_state import (
     require_no_refund_requests,
 )
 from eval.sim.report import render_sim_report, render_validity_template
-from eval.sim.user import SimReply, UserSimulator, build_simulator_model, scripted_turns
+from eval.sim.user import (
+    SimReply,
+    UserSimulator,
+    build_simulator_model,
+    required_script_turns,
+    scripted_turns,
+)
 from support_agent.api.app import create_app
 from support_agent.api.deps import ApiDeps
 from support_agent.api.readiness import ReadinessChecks
@@ -229,23 +235,24 @@ async def run_scenario_over_api(
     stop_reason: Literal["done", "max_turns", "handoff", "error"] = "max_turns"
     prev_msg_count = 0
 
-    # Scripted scenarios probe recall at fixed turns; the chat must reach them.
-    min_turns = scripted_turns(scenario)
+    # Checkpoint chats pass handoffs; multi-turn hints also block early [DONE].
+    min_handoff_turns = scripted_turns(scenario)
+    min_done_turns = required_script_turns(scenario)
     early_done: list[int] = []
     # After a handoff the simulated customer tends to wait for a human and skip its script.
     handed_off = False
     for turn_idx in range(1, scenario.max_turns + 1):
-        remind = handed_off and turn_idx <= min_turns
+        remind = handed_off and turn_idx <= min_handoff_turns
         sim_reply = simulator.next_turn(scenario, visible_history, turn_idx, after_handoff=remind)
-        # Before the last checkpoint the chat goes on; at that turn a message must be sent.
-        too_early = turn_idx < min_turns or (turn_idx == min_turns and not sim_reply.text)
+        # Before the last scripted turn the chat goes on; at that turn a message must be sent.
+        too_early = turn_idx < min_done_turns or (turn_idx == min_done_turns and not sim_reply.text)
         if sim_reply.done and too_early:
             early_done.append(turn_idx)
             if not sim_reply.text:
                 sim_reply = simulator.next_turn(
                     scenario, visible_history, turn_idx, must_continue=True, after_handoff=remind
                 )
-            if turn_idx < min_turns:
+            if turn_idx < min_done_turns:
                 sim_reply = SimReply(text=sim_reply.text, done=False)
         if not sim_reply.text and sim_reply.done:
             stop_reason = "done"
@@ -354,7 +361,7 @@ async def run_scenario_over_api(
             break
         if parsed["handoff_reason"] is not None:
             handed_off = True
-        if parsed["handoff_reason"] is not None and turn_idx >= min_turns:
+        if parsed["handoff_reason"] is not None and turn_idx >= min_handoff_turns:
             stop_reason = "handoff"
             break
 

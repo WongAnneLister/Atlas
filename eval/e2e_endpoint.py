@@ -6,16 +6,19 @@ import re
 from urllib.parse import urlsplit
 
 from support_agent.config import LLMSettings
-from support_agent.llm import resolve_model
+from support_agent.llm import resolve_model, resolve_role_endpoint
 
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 
 
 def _base_url(settings: LLMSettings) -> object:
     _, provider = resolve_model("main", settings)
+    role_base_url, _ = resolve_role_endpoint("main")
     options = settings.model_kwargs
     if "base_url" in options:
         return options["base_url"]
+    if role_base_url:
+        return role_base_url
     if provider == "deepseek":
         return options.get(
             "api_base", os.getenv("DEEPSEEK_API_BASE", "https://api.deepseek.com/v1")

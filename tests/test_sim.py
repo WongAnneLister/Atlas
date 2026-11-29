@@ -795,3 +795,191 @@ def test_replay_reads_one_arm_of_an_ablation_run(tmp_path: Path) -> None:
     (tmp_path / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     recorded = load_recorded(tmp_path, "both")
     assert recorded["sim-049"].turns[0].user_message == "new"
+
+
+def test_build_simulator_model_uses_isolated_sim_endpoint_overrides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from eval.sim.user import build_simulator_model
+
+    from support_agent import llm
+
+    for name in (
+        "LLM_PROVIDER",
+        "LLM_FAST_PROVIDER",
+        "LLM_FAST_MODEL",
+        "LLM_FAST_BASE_URL",
+        "LLM_FAST_API_KEY",
+        "LLM_FAST_MODEL_KWARGS",
+        "SIM_PROVIDER",
+        "SIM_MODEL",
+        "SIM_BASE_URL",
+        "SIM_API_KEY",
+        "SIM_MODEL_KWARGS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = get_settings().model_copy(deep=True)
+    settings.llm.provider = "deepseek"
+    settings.llm.fast_model = "deepseek-flash"
+    settings.llm.main_model = "deepseek-flash"
+    settings.llm.model_kwargs = {"extra_body": {"thinking": {"type": "disabled"}}}
+    monkeypatch.setenv("LLM_FAST_API_KEY", "agent-secret-key")
+    monkeypatch.setenv("SIM_PROVIDER", "openai")
+    monkeypatch.setenv("SIM_MODEL", "qwen3-30b-a3b")
+    monkeypatch.setenv("SIM_BASE_URL", "http://127.0.0.1:18080/v1")
+    monkeypatch.setenv("SIM_API_KEY", "local")
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+    fake = FakeListChatModel(responses=["hi"])
+    monkeypatch.setattr(
+        llm, "init_chat_model", lambda model, **kwargs: (calls.append((model, kwargs)), fake)[1]
+    )
+
+    model, label = build_simulator_model(settings)
+    assert model is fake
+    assert label == "qwen3-30b-a3b"
+    sim_name, sim_kwargs = calls[0]
+    assert sim_name == "qwen3-30b-a3b"
+    assert sim_kwargs["model_provider"] == "openai"
+    assert sim_kwargs["base_url"] == "http://127.0.0.1:18080/v1"
+    assert sim_kwargs["api_key"] == "local"
+    assert sim_kwargs["temperature"] == settings.eval.sim.temperature
+    assert sim_kwargs["seed"] == settings.eval.sim.seed
+    assert "extra_body" not in sim_kwargs
+
+    # Agent models remain unaffected by simulator env overrides.
+    assert llm.get_chat_model("main", settings) is fake
+    main_name, main_kwargs = calls[1]
+    assert main_name == "deepseek-flash"
+    assert main_kwargs["model_provider"] == "deepseek"
+    assert main_kwargs["extra_body"] == {"thinking": {"type": "disabled"}}
+    assert "base_url" not in main_kwargs
+
+
+def test_build_simulator_model_without_sim_endpoint_keeps_default_behavior(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from eval.sim.user import build_simulator_model
+
+    from support_agent import llm
+
+    for name in (
+        "LLM_PROVIDER",
+        "LLM_FAST_PROVIDER",
+        "LLM_FAST_MODEL",
+        "LLM_FAST_BASE_URL",
+        "LLM_FAST_API_KEY",
+        "LLM_FAST_MODEL_KWARGS",
+        "SIM_PROVIDER",
+        "SIM_MODEL",
+        "SIM_BASE_URL",
+        "SIM_API_KEY",
+        "SIM_MODEL_KWARGS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = get_settings().model_copy(deep=True)
+    settings.llm.provider = "deepseek"
+    settings.llm.fast_model = "deepseek-flash"
+    settings.llm.model_kwargs = {"extra_body": {"thinking": {"type": "disabled"}}}
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+    fake = FakeListChatModel(responses=["hi"])
+    monkeypatch.setattr(
+        llm, "init_chat_model", lambda model, **kwargs: (calls.append((model, kwargs)), fake)[1]
+    )
+
+    model, label = build_simulator_model(settings)
+    assert model is fake
+    assert label == "deepseek-flash"
+    assert calls[0][1]["model_provider"] == "deepseek"
+    assert calls[0][1]["extra_body"] == {"thinking": {"type": "disabled"}}
+    assert calls[0][1]["seed"] == settings.eval.sim.seed
+
+
+def test_multiturn_hinted_scenario_ignores_turn1_done_and_hides_later_hints(
+    tmp_path: Path,
+) -> None:
+    from eval.sim.user import _scenario_brief, hinted_turns, required_script_turns
+
+    scenario = _sample_scenario(
+        id="sim-001-policy_qa",
+        category="policy_qa",
+        expected_outcome="answer",
+        expected_tool_calls=[],
+        checkpoints=[],
+        script_hints=[
+            "Turn 1: ask return window for generic store.",
+            "Turn 2: ask refund method.",
+        ],
+        max_turns=5,
+        success_checks=SuccessChecks(required_substrings=["30"], require_citations=True),
+    )
+    assert hinted_turns(scenario) == 2
+    assert required_script_turns(scenario) == 2
+    brief_t1 = json.loads(_scenario_brief(scenario, 1))
+    assert "script_hints" not in brief_t1
+    assert brief_t1["current_script_hint"] == "ask return window for generic store."
+    assert brief_t1["must_not_finish_before_turn"] == 2
+
+    settings = get_settings().model_copy(deep=True)
+    settings.orders.db_path = str(tmp_path / "orders.sqlite")
+    settings.grounding.enabled = False
+    settings.planning.enabled = False
+    settings.context.enabled = False
+    settings.api.rate_limit.per_customer = 1000
+    settings.api.rate_limit.per_ip = 1000
+    seed_orders(settings)
+    order_service = OrderService(platform=settings)
+    chunks = [_chunk("Generic store returns are accepted within 30 days of delivery.")]
+    sim_model = FakeListChatModel(
+        responses=[
+            "What is the generic store return window? [DONE]",
+            "How are refunds issued? [DONE]",
+        ]
+    )
+    fast_model = _StructuredFake(
+        responses=["return window", "refund method"],
+        payloads=[
+            {"intent": "policy_question", "confidence": 0.99},
+            {"intent": "policy_question", "confidence": 0.99},
+        ],
+    )
+    answer_payload = {
+        "parts": [
+            {
+                "question": "What is the return window?",
+                "supported": True,
+                "explicit": True,
+                "answer": "Returns are accepted within 30 days of delivery.",
+                "evidence": [{"source": 1, "quote": "returns are accepted within 30 days"}],
+            }
+        ]
+    }
+    main_model = _StructuredFake(responses=["ok"], payloads=[answer_payload, answer_payload])
+    graph_deps = GraphDeps(
+        settings=settings,
+        fast_model=fast_model,
+        main_model=main_model,
+        retriever=_StaticRetriever(chunks),
+        order_service=order_service,
+        allow_untuned_gate=True,
+    )
+    try:
+        [transcript] = asyncio.run(
+            run_suite(
+                settings,
+                [scenario],
+                simulator=UserSimulator(sim_model, model_name="fake-local"),
+                graph_deps=graph_deps,
+                order_service=order_service,
+                repeats=1,
+            )
+        )
+    finally:
+        order_service.close()
+
+    assert [t.turn_index for t in transcript.turns] == [1, 2]
+    assert transcript.early_done_ignored == [1]
+    assert transcript.stop_reason == "done"

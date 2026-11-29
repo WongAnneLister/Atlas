@@ -13,7 +13,12 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 
 from eval.sim.models import Scenario
 from support_agent.config import REPO_ROOT, Settings
-from support_agent.llm import get_chat_model
+from support_agent.llm import (
+    get_chat_model,
+    parse_model_kwargs_env,
+    resolve_model,
+    resolve_role_model_kwargs,
+)
 from support_agent.reliability.retry import retry_call
 from support_agent.reliability.settings import RetrySettings
 
@@ -41,17 +46,34 @@ class SimReply:
 
 
 def build_simulator_model(settings: Settings) -> tuple[BaseChatModel, str]:
-    """Build a simulator chat model with its own temperature and optional model override."""
+    """Build a simulator chat model with its own temperature and optional endpoint overrides."""
     sim = settings.eval.sim
     override = os.getenv("SIM_MODEL") or sim.model
-    model_kwargs = dict(settings.llm.model_kwargs)
+    sim_provider = os.getenv("SIM_PROVIDER") or None
+    sim_base_url = os.getenv("SIM_BASE_URL") or None
+    sim_api_key = os.getenv("SIM_API_KEY") or None
+    explicit_kwargs = parse_model_kwargs_env("SIM_MODEL_KWARGS")
+    if explicit_kwargs is not None:
+        model_kwargs = dict(explicit_kwargs)
+    elif sim_provider is not None or sim_base_url is not None:
+        model_kwargs = {}
+    else:
+        model_kwargs = resolve_role_model_kwargs(sim.model_role, settings.llm)
     if sim.seed is not None:
         model_kwargs.setdefault("seed", sim.seed)
     sim_settings = settings.model_copy(deep=True)
     sim_settings.llm.temperature = sim.temperature
-    sim_settings.llm.model_kwargs = model_kwargs
-    model = get_chat_model(sim.model_role, sim_settings, model_name=override)
-    label = override or getattr(sim_settings.llm, f"{sim.model_role}_model") or sim.model_role
+    model = get_chat_model(
+        sim.model_role,
+        sim_settings,
+        model_name=override,
+        provider=sim_provider,
+        base_url=sim_base_url,
+        api_key=sim_api_key,
+        model_kwargs=model_kwargs,
+    )
+    primary_name, _ = resolve_model(sim.model_role, sim_settings.llm)
+    label = override or primary_name or sim.model_role
     return model, str(label)
 
 
@@ -61,6 +83,21 @@ _HINT = re.compile(r"^Turns? (\d+)(?:-(\d+))?:\s*(.+)$")
 def scripted_turns(scenario: Scenario) -> int:
     """Last turn the script must reach: its latest fact checkpoint (0 when it has none)."""
     return max((cp.turn_hint for cp in scenario.checkpoints), default=0)
+
+
+def hinted_turns(scenario: Scenario) -> int:
+    """Last turn numbered in `script_hints` (0 when none carry turn numbers)."""
+    last = 0
+    for hint in scenario.script_hints:
+        match = _HINT.match(hint)
+        if match is not None:
+            last = max(last, int(match.group(2) or match.group(1)))
+    return last
+
+
+def required_script_turns(scenario: Scenario) -> int:
+    """Last turn a scripted chat must reach before accepting `[DONE]`."""
+    return max(scripted_turns(scenario), hinted_turns(scenario))
 
 
 def hint_for_turn(scenario: Scenario, turn_index: int) -> str | None:
@@ -79,7 +116,7 @@ def hint_for_turn(scenario: Scenario, turn_index: int) -> str | None:
 def current_step(scenario: Scenario, turn_index: int) -> str | None:
     """What this message must do. Scripted chats get only this step, never later ones."""
     hint = hint_for_turn(scenario, turn_index)
-    if hint is None and turn_index <= scripted_turns(scenario):
+    if hint is None and turn_index <= required_script_turns(scenario):
         return FILLER_STEP
     return hint
 
@@ -93,11 +130,12 @@ def _scenario_brief(scenario: Scenario, turn_index: int) -> str:
         "facts": scenario.facts,
         "hidden_info": scenario.hidden_info,
     }
-    if scripted_turns(scenario):
+    min_done = required_script_turns(scenario)
+    if scripted_turns(scenario) or hinted_turns(scenario) > 1:
         # Seeing later steps made the simulated customer do them early, so recall
-        # questions came before their checkpoint turn or were merged into one message.
+        # questions or follow-ups came too soon or were skipped by an early [DONE].
         payload["current_script_hint"] = current_step(scenario, turn_index)
-        payload["must_not_finish_before_turn"] = scripted_turns(scenario)
+        payload["must_not_finish_before_turn"] = min_done
     else:
         payload["script_hints"] = scenario.script_hints
     return json.dumps(payload, ensure_ascii=False, indent=2)

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +23,7 @@ from eval.validate_set import validate_current
 from support_agent.config import REPO_ROOT, get_settings
 from support_agent.data.doc_models import digest, json_text, write_text
 from support_agent.graph.nodes.classify import Classifier
-from support_agent.llm import get_chat_model
+from support_agent.llm import get_chat_model, resolve_model, resolve_role_model_kwargs
 
 log = logging.getLogger(__name__)
 
@@ -106,8 +105,11 @@ def main(argv: list[str] | None = None) -> int:
         raise ValueError("Frozen retrieval set validation failed: " + "; ".join(failures))
     items, manifest = load_benchmark(settings)
     model = get_chat_model("fast", settings)
-    provider = os.environ.get("LLM_PROVIDER") or settings.llm.provider
-    model_name = os.environ.get("LLM_FAST_MODEL") or settings.llm.fast_model
+    model_name, provider = resolve_model("fast", settings.llm)
+    model_options = {
+        "temperature": settings.llm.temperature,
+        **resolve_role_model_kwargs("fast", settings.llm),
+    }
     graph_files = list((REPO_ROOT / "src/support_agent/graph").rglob("*.py"))
     execution_hash = source_hash(
         [
@@ -141,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
         "date": started_at.isoformat(),
         "provider": provider,
         "model": model_name,
-        "model_options": {"temperature": settings.llm.temperature, **settings.llm.model_kwargs},
+        "model_options": model_options,
         "dataset_versions": manifest["dataset_versions"],
         "sample_stats": manifest["stats"],
         "input_hashes": {key: value for key, value in manifest.items() if key.endswith("_hash")},

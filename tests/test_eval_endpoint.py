@@ -52,3 +52,16 @@ def test_e2e_provenance_resolves_default_provider_endpoint(monkeypatch, provider
     settings.llm.model_kwargs = {}
 
     assert e2e_eval._metadata(settings, "test", "fixture", "corpus").endpoint_host == host
+
+
+def test_e2e_provenance_records_role_main_base_url_host_only(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "deepseek")
+    monkeypatch.setenv("LLM_MAIN_PROVIDER", "openai")
+    monkeypatch.setenv("LLM_MAIN_BASE_URL", "http://user:secret@127.0.0.1:18080/v1")
+    settings = get_settings().model_copy(deep=True)
+    settings.llm.model_kwargs = {}
+
+    metadata = e2e_eval._metadata(settings, "test", "fixture", "corpus")
+
+    assert metadata.endpoint_host == "127.0.0.1"
+    assert "secret" not in metadata.model_dump_json()
