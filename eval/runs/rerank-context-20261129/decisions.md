@@ -62,3 +62,13 @@ change this decision.
   about 77 s, so both runs would exceed the run-health guard's 5% limit. A single
   answer-sized structured call took 6 to 15 s on each of grok-4.3, 4.5, 4.6 and 4.7.
   Step 4 waits for a decision on timeouts or models.
+
+## Amendment before any step 4 result (2026-11-29, author's choice)
+
+The stopped attempt produced no quality numbers, only timeouts and latency. For step 4
+and the release gate, both arms run with the eval-only overrides in `eval-timeouts.env`:
+`llm.timeout_s` and every LLM call-site timeout at 120 s (they must not exceed
+`llm.timeout_s` or the 185 s retry budget). `configs/default.yaml` is unchanged, so the
+served app keeps its 30 s budgets. Both arms run at the same time with 2 workers each.
+Latency from these runs describes Grok through this endpoint under the overrides and is
+not compared with any DeepSeek run. The keep conditions are unchanged.
