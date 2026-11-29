@@ -21,9 +21,10 @@ import math
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -34,9 +35,10 @@ from langchain_core.messages import AIMessage, HumanMessage
 
 from eval.e2e_eval import _model_names
 from eval.e2e_speed import run_config_hash
+from eval.gate import load_rules
 from eval.run_health import INVALID_RUN_STATUS, invalid_errors_message, state_dependency_error
 from eval.run_record import RUNS, is_dirty
-from support_agent.config import REPO_ROOT, Settings, get_settings
+from support_agent.config import REPO_ROOT, E2ERerunSettings, Settings, get_settings
 from support_agent.graph.build import build_graph
 from support_agent.graph.deps import GraphDeps
 from support_agent.graph.state import ConversationState
@@ -336,6 +338,7 @@ def save_run(results: list[ScenarioResult], settings: Settings, root: Path) -> P
             "loaded_memory": r.loaded_memory,
             "rewritten_query": r.rewritten_query,
             "dependency_error": r.dependency_error,
+            "discarded_attempts": list(r.discarded_attempts),
         }
         for r in results
     ]
@@ -412,6 +415,51 @@ class ScenarioResult:
     rewritten_query: str = ""
     # First failed model or dependency call in either session; the run is refused on these.
     dependency_error: str | None = None
+    discarded_attempts: list[str] = field(default_factory=list)
+
+
+def run_with_reruns(
+    attempt: Callable[[], ScenarioResult],
+    reruns: E2ERerunSettings,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+) -> ScenarioResult:
+    """Run a scenario; a dependency error voids it and runs it again on a fresh store.
+
+    An answer, refusal or handoff the agent chose is never rerun. The last attempt is kept
+    with its error, so the run-health check still counts it.
+    """
+    skip = load_rules().agent_outcome_errors
+    discarded: list[str] = []
+    while True:
+        result = attempt()
+        error = result.dependency_error
+        is_dep_err = bool(error and error not in skip)
+        if not is_dep_err or len(discarded) + 1 >= reruns.max_attempts:
+            result.discarded_attempts = discarded
+            return result
+        logger.warning(
+            "Scenario %s [%s] voided by %s; rerunning after %.0fs",
+            result.scenario_id,
+            result.arm,
+            error,
+            reruns.delay_s,
+        )
+        assert error is not None
+        discarded.append(error)
+        sleep(reruns.delay_s)
+
+
+def _run_scenario_with_reruns(
+    scenario: MultiSessionScenario,
+    arm: Literal["memory_off", "memory_on"],
+    base_settings: Settings,
+    shared_retriever: Any,
+) -> ScenarioResult:
+    return run_with_reruns(
+        lambda: _run_one(scenario, arm, base_settings, shared_retriever),
+        base_settings.eval.e2e_reruns,
+    )
 
 
 def _run_one(
@@ -603,6 +651,17 @@ def render_report(
     off_lat = f"{s_off['mean_lat_ms']:.0f} / {s_off['p50_lat_ms']:.0f} / {s_off['p95_lat_ms']:.0f}"
     on_lat = f"{s_on['mean_lat_ms']:.0f} / {s_on['p50_lat_ms']:.0f} / {s_on['p95_lat_ms']:.0f}"
     del_resurfaced = s_on["del_ok"][1] - s_on["del_ok"][0]
+    all_results = off_results + on_results
+    rerun_rows = [r for r in all_results if r.discarded_attempts]
+    rerun_errors = Counter(err for r in rerun_rows for err in r.discarded_attempts)
+    rerun_detail = ", ".join(f"{kind} x{n}" for kind, n in rerun_errors.most_common())
+    rerun_line = (
+        f"- Scenarios rerun after a dependency error: `{len(rerun_rows)}/{len(all_results)}` "
+        f"(discarded attempts: `{sum(rerun_errors.values())}`"
+        + (f"; {rerun_detail}" if rerun_detail else "")
+        + f"; at most {settings.eval.e2e_reruns.max_attempts} attempts; "
+        "task failures are never rerun)"
+    )
     lines = [
         "# Long-Term Customer Memory Evaluation (Commit 30)",
         "",
@@ -616,6 +675,7 @@ def render_report(
             f"- Scenarios: `{len(on_results)}` two-session scenarios "
             "(10 recall, 8 stale_update, 6 leak_canary, 6 deletion)"
         ),
+        rerun_line,
         "",
         "## Memory OFF vs Memory ON (with 95% Wilson CIs)",
         "",
@@ -738,11 +798,19 @@ def main() -> int:
         with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
             futs = {}
             for sc in scenarios:
-                futs[pool.submit(_run_one, sc, "memory_off", settings, shared_retriever)] = (
+                futs[
+                    pool.submit(
+                        _run_scenario_with_reruns, sc, "memory_off", settings, shared_retriever
+                    )
+                ] = (
                     sc.scenario_id,
                     "memory_off",
                 )
-                futs[pool.submit(_run_one, sc, "memory_on", settings, shared_retriever)] = (
+                futs[
+                    pool.submit(
+                        _run_scenario_with_reruns, sc, "memory_on", settings, shared_retriever
+                    )
+                ] = (
                     sc.scenario_id,
                     "memory_on",
                 )

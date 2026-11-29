@@ -86,3 +86,69 @@ def test_long_term_memory_scenarios_use_real_kb_models_and_specific_tokens() -> 
             assert not (set(sc.expected_fact_tokens) & generic_tokens), (
                 f"{sc.scenario_id} uses generic recall token"
             )
+
+
+def _row(dep_err: str | None) -> object:
+    from eval.memory_long_eval import ScenarioResult
+
+    return ScenarioResult(
+        scenario_id="mem-recall-01",
+        group="recall",
+        arm="memory_on",
+        latency_ms=10.0,
+        fact_used=False,
+        memory_loaded=True,
+        redundant_question=False,
+        stale_error=None,
+        leaked=None,
+        deletion_honoured=None,
+        stored_memories=[],
+        storage_bytes=0,
+        answer_preview="preview",
+        dependency_error=dep_err,
+    )
+
+
+def test_run_with_reruns_retries_dependency_errors_only() -> None:
+    from eval.memory_long_eval import ScenarioResult, run_with_reruns
+
+    from support_agent.config import E2ERerunSettings
+
+    cfg = E2ERerunSettings(max_attempts=3, delay_s=5.0)
+    sleeps: list[float] = []
+    attempts = [_row("OpenAIConnectionError"), _row(None)]
+    it = iter(attempts)
+    result = run_with_reruns(lambda: next(it), cfg, sleep=sleeps.append)  # type: ignore[arg-type]
+    assert isinstance(result, ScenarioResult)
+    assert result.dependency_error is None
+    assert result.discarded_attempts == ["OpenAIConnectionError"]
+    assert sleeps == [5.0]
+
+    # Agent outcomes (normal handoff or agent_outcome_errors) are never rerun.
+    calls = 0
+
+    def agent_outcome() -> ScenarioResult:
+        nonlocal calls
+        calls += 1
+        return _row("ContextOverflow")  # type: ignore[return-value]
+
+    outcome = run_with_reruns(agent_outcome, cfg, sleep=sleeps.append)
+    assert calls == 1
+    assert outcome.discarded_attempts == []
+
+    normal_calls = 0
+
+    def normal_miss() -> ScenarioResult:
+        nonlocal normal_calls
+        normal_calls += 1
+        return _row(None)  # type: ignore[return-value]
+
+    normal = run_with_reruns(normal_miss, cfg, sleep=sleeps.append)
+    assert normal_calls == 1
+    assert normal.discarded_attempts == []
+
+    # Exhausting max_attempts keeps the final error so run-health still counts it.
+    always_fail = iter([_row("TimeoutError"), _row("TimeoutError"), _row("TimeoutError")])
+    failed = run_with_reruns(lambda: next(always_fail), cfg, sleep=lambda _: None)  # type: ignore[arg-type]
+    assert failed.dependency_error == "TimeoutError"
+    assert failed.discarded_attempts == ["TimeoutError", "TimeoutError"]
