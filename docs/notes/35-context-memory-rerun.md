@@ -8,7 +8,7 @@ Both old reports rested on broken metrics. One claimed memory raised recall from
 
 **Number**
 With memory on, the reply used the stored fact in 1 of 10 cases. With memory off, it was also 1 of 10. The memory reached the prompt in all 10 cases.
-Source: eval/reports/memory_long.md
+Source: eval/reports/archive/memory_long-2cc6005.md
 
 **Trade-off**
 These results remove two headline claims from the README. Six test chats per arm are too few to rank task success. Memory needs questions that the evidence gate lets through before it can help.
