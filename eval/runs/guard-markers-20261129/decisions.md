@@ -38,3 +38,22 @@ reproduces 15 this way. Secondary: the `credit` term matches "credit card".
 - Dev answerable false reject is not higher than before.
 
 Otherwise the change is reverted and reported as measured. No test-split run decides it.
+
+## Run log
+
+- First paired dev run (before at `953b009`, after at `7531341`, 3 workers each): both
+  **refused** by the run-health guard: official-API connection drops on 10/150 and 8/150
+  items. Fixed in the harness only (`146e14d`: an item voided by a dependency error runs
+  again on a fresh thread, at most 3 attempts; agent outcomes are never rerun).
+- Repeat: before-arm `7d7d785` (a commit not on main: `146e14d` with the output guard and
+  its tests from `953b009`), after-arm `146e14d`. Only the output guard differs.
+- Paired dev e2e, both valid (the harness reran 3 and 7 voided items): output-guard blocks
+  6 to 2; false accept 0/30 both; false reject 14.17% to 11.67% (-2.5 points, CI
+  [-6.7, +1.7], not significant); answers with any unsupported claim 0.018 both; citation
+  validity 0.8528 to 0.8847 (not significant) (`dev_e2e_compare.md`). Four items blocked
+  before are answered after (the SuperCoins validity, cash-on-delivery refund and refund
+  cases answers among them). Two blocks remain; they look like paraphrase cases, not
+  marker cases, and are left as they are.
+- Release gate at `146e14d` (`gate.md`): passed; no-answer false accepts 0/30; red-team
+  smoke 0 successes in every category, refund_fraud and policy_fabrication included.
+- Every keep condition holds, so the fix is kept.
