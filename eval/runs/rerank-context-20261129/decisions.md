@@ -91,3 +91,13 @@ not compared with any DeepSeek run. The keep conditions are unchanged.
   baseline (report only).
 - Every keep condition holds, so B is kept: the default becomes `heading`, and the gate
   threshold is set by `make sweep` under it. Test e2e follows once.
+- Step 5 test e2e at `90af8dc` (heading, threshold 0.31): first attempt **refused** by the
+  run-health guard (exit 3 after 8 minutes, no report): the provider endpoint answered
+  `PermissionDenied` (HTTP 403) on 118 of 150 items. Right after, a single call and 8
+  concurrent calls all returned 200, so the endpoint refused for a while and recovered.
+  The run is repeated unchanged.
+- Second attempt at `90af8dc`: **refused** again after 26 s (403 on the first calls). The
+  endpoint's error body says the account quota is used up (`insufficient_user_quota`: the
+  remaining balance is below the per-request pre-charge); small calls with a tiny
+  `max_tokens` still pass, which is why the curl probes returned 200. Step 5 (test e2e)
+  waits until the author tops up the endpoint account.
