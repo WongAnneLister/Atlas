@@ -136,8 +136,9 @@ retrieval:
   reranker_max_tokens: 512
   reranker_cpu_threads: 2
   # text | heading. FAQ text never names its store, so with "text" a question naming the
-  # store scores near zero against its own answer. See eval/runs/rerank-context-20261129/.
-  reranker_context: text
+  # store scores near zero against its own answer. heading kept by the rule in
+  # eval/runs/rerank-context-20261129/decisions.md (eval/reports/rerank_context.md).
+  reranker_context: heading
   rerank_candidates_k: 50
   dense_top_k: 50
   bm25_top_k: 50

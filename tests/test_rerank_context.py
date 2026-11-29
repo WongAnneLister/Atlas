@@ -59,8 +59,9 @@ def test_store_sections_are_labelled_by_the_store_customers_name() -> None:
     ]
 
 
-def test_the_default_scores_the_chunk_text_alone() -> None:
-    assert Settings().retrieval.reranker_context == "text"
+def test_text_mode_scores_the_chunk_text_alone() -> None:
+    # 13h kept "heading" as the default; "text" stays available and unchanged.
+    assert Settings().retrieval.reranker_context == "heading"
     chunks = [GENERIC, FLIPKART, CATALOG]
     assert rerank_passages(chunks, _config("text")) == [chunk.text for chunk in chunks]
 

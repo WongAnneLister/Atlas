@@ -39,7 +39,7 @@ from support_agent.data.doc_models import digest, json_text
 from support_agent.graph import deps as deps_module
 from support_agent.graph.deps import GraphDeps
 from support_agent.observability.cost import UsageLedger
-from support_agent.retrieval.rerank import BgeReranker, RerankingRetriever
+from support_agent.retrieval.rerank import BgeReranker, RerankingRetriever, rerank_passages
 from test_rerank_cache import Backend
 from test_retrieval import item
 
@@ -82,7 +82,8 @@ def test_cached_and_uncached_graph_reranks_are_identical(tmp_path: Path, monkeyp
     cold_backend = Backend()
     cold, cold_summary = _graph_rerank(settings, cold_backend, monkeypatch)
     assert cold == expected
-    assert cold_backend.calls == [[("query", chunk.text) for chunk in CHUNKS]]
+    passages = rerank_passages(CHUNKS, settings.retrieval)
+    assert cold_backend.calls == [[("query", passage) for passage in passages]]
     assert cold_summary is not None
     assert (cold_summary["from_cache"], cold_summary["scored"]) == (0, 4)
 

@@ -6,7 +6,12 @@ import pytest
 
 from support_agent.config import get_settings
 from support_agent.retrieval.factory import build_retriever
-from support_agent.retrieval.rerank import BgeReranker, FakeReranker, RerankingRetriever
+from support_agent.retrieval.rerank import (
+    BgeReranker,
+    FakeReranker,
+    RerankingRetriever,
+    rerank_passages,
+)
 from test_retrieval import QueryEmbedder, SearchStore, item
 
 
@@ -49,7 +54,7 @@ def test_bge_requests_batched_raw_logits_and_handles_extreme_scores() -> None:
     assert result[1].scores["rerank"] == 0
     assert calls == [
         (
-            [("query", chunk.text) for chunk in chunks],
+            [("query", passage) for passage in rerank_passages(chunks, config)],
             {
                 "batch_size": config.reranker_batch_size,
                 "max_length": config.reranker_max_tokens,

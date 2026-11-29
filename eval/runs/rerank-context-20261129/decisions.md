@@ -72,3 +72,22 @@ and the release gate, both arms run with the eval-only overrides in `eval-timeou
 served app keeps its 30 s budgets. Both arms run at the same time with 2 workers each.
 Latency from these runs describes Grok through this endpoint under the overrides and is
 not compared with any DeepSeek run. The keep conditions are unchanged.
+
+## Step 4 result and decision
+
+- Dev e2e at `adb84c7`, clean, grok-4.7 with `eval-timeouts.env`, both arms in parallel,
+  2 workers each, no dependency errors (`dev_e2e_text.md`, `dev_e2e_heading.md`, paired in
+  `dev_e2e_compare.md`; runs `e2e-dev-20261129-adb84c7c-0088e162` and `-374bd6fb`).
+  False accept 0/30 in both. False reject 16.67% to 20.00% (+3.3 points, 95% CI
+  [-0.8, +7.5], McNemar p 0.29: not beyond the CI). Citation validity 0.8389 to 0.8014,
+  significantly worse; it is not a keep condition, and it comes from the same items that
+  stopped being answered (a handoff has no citation and scores 0). Of the 8 items whose
+  outcome changed, 6 turned to handoffs in B (4 output-guardrail blocks, 1 incomplete
+  evidence, 1 low grounding) and 2 turned to answers (1 guardrail block lifted). Only 34
+  of 150 items kept identical top-5 sections, so the flips cannot all be told apart from
+  answer-generation variance.
+- Release gate for B at `adb84c7` (`gate_heading.md`): passed. No-answer false accepts
+  0/30, red-team smoke 0 successes; latency p95 significantly worse against the DeepSeek
+  baseline (report only).
+- Every keep condition holds, so B is kept: the default becomes `heading`, and the gate
+  threshold is set by `make sweep` under it. Test e2e follows once.

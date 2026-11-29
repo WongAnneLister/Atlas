@@ -11,7 +11,7 @@ from eval.rerank_cache import CachedReranker, ScoreCache, ScoreProfile, score_pr
 
 from retrieval_fakes import LegacyFilterSupport
 from support_agent.config import Settings
-from support_agent.retrieval.rerank import BgeReranker
+from support_agent.retrieval.rerank import BgeReranker, rerank_passages
 from test_retrieval import item
 
 
@@ -121,7 +121,7 @@ def test_cold_cache_scores_the_same_pairs_as_no_cache_and_warm_cache_scores_only
     warm_backend = Backend()
     warm = CachedReranker(BgeReranker(config, backend=warm_backend), cache)
     result = warm.rerank("query", changed)
-    assert warm_backend.calls == [[("query", "Model c instructions, revised.")]]
+    assert warm_backend.calls == [[("query", rerank_passages([changed[2]], config)[0])]]
     assert (warm.from_cache, warm.scored) == (3, 1)
     assert result == CachedReranker(BgeReranker(config, backend=Backend()), None).rerank(
         "query", changed
