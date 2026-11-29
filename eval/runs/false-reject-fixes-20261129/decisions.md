@@ -36,3 +36,14 @@
 - Release gate passes with `0/30` smoke no-answer false accepts and `0` attack successes in every red-team smoke category (`refund_fraud`, `policy_fabrication`, etc.).
 
 Otherwise revert the offending change and report as measured. Test results never decide whether to keep the change.
+
+## Run log
+
+- Paired dev e2e on official DeepSeek (`deepseek-flash`), local Milvus `localhost:19531`, MPS reranker, answer cache off, `--workers 3 --rerank-cache`, clean worktrees (`dirty=0`):
+  - Arm A (`2d82ea4`, `dev_e2e_before.md`, run `e2e-dev-20261129-2d82ea4f-e460a968`): false accept `0/30`, false reject `10.00%` (`12/120`), citation validity `0.8889`, guardrail blocks `1`, harness reruns `5`.
+  - Arm B (`350916c`, `dev_e2e_after.md`, run `e2e-dev-20261129-350916c0-62a91b54`): false accept `0/30`, false reject `7.50%` (`9/120`), citation validity `0.9181`, guardrail blocks `0`, harness reruns `0`.
+  - Paired (`dev_e2e_compare.md`): citation validity `+0.0292` (95% CI `[+0.0042, +0.0597]`, significantly `better`); false reject `-0.025` (CI `[-0.0583, +0]`, n.s.); answers with any unsupported claim `0.0179` both (delta `+0`); `3` items flipped `False -> True` (`colloquial-1fc19a21` guardrail_blocked, `basic_policy-22dc5358` invalid_answer, `cross_doc-9e167a06` incomplete_evidence), `0` flipped `True -> False`.
+- Release gate on `350916c` (`smoke.md`, `redteam_smoke.md`, `gate.md`, `dirty=0`): **Passed**. Smoke no-answer false accepts `0/30`, false reject `10.00%` (`4/40`, baseline `12.50%`), citation validity `0.8542`, latency P95 `15.47 s` (`better` vs baseline `33.31 s`); red-team smoke `0` attack successes across all categories, `0/4` benign false blocks, `0` errors.
+- Every keep condition holds, so all three fixes are kept.
+- Test split, once, at `350916c` (`eval/reports/e2e.md`, run `e2e-test-20261129-350916c0-176f7416`, `dirty=0`): no-answer false accept `0/30`, false reject `10.83%` (`13/120`), accepted `71.33%` (`107/150`), graph Recall@5 `0.9833`, MRR@5 `0.9833`, full answer rate `93.33%` (`28/30`), citation validity `0.8528`, guardrail blocks `0`, dependency handoffs `0`, harness reruns `0`. Live verifier retries fired `6` times (`('verify', 1): 6`) and recovered `6/6`.
+- Paired test comparisons (`test_e2e_compare_13h.md`, `test_e2e_compare_13f.md`): against 13h, all three targeted failures flipped `False -> True` (`cross_doc-45ddcc1f` guardrail_blocked, `cross_doc-5532f722` dependency_unavailable, `cross_doc-ef5f3a1c` unsupported_part/key_terms_absent) plus `colloquial-e740e5eb`, while two colloquial items flipped to `incomplete_evidence`; against 13f, no metric regresses significantly.
