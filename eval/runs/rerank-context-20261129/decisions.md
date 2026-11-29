@@ -101,3 +101,14 @@ not compared with any DeepSeek run. The keep conditions are unchanged.
   remaining balance is below the per-request pre-charge); small calls with a tiny
   `max_tokens` still pass, which is why the curl probes returned 200. Step 5 (test e2e)
   waits until the author tops up the endpoint account.
+
+## Amendment: back to DeepSeek (2026-11-29, author's choice, before any DeepSeek result)
+
+The Grok account ran out of quota, and the author switched every LLM call back to
+`deepseek-flash`, now through a new-api relay (the provider reports
+`deepseek-v4.1-flash`; thinking stays disabled as before). The Grok results above stay as
+recorded. Because no Grok number is compared with a DeepSeek number, step 4 is repeated
+with DeepSeek before step 5: dev e2e for A (text, 0.15) and B (heading, 0.31), paired,
+then the release gate for B, with the served 30 s timeouts (no `eval-timeouts.env`). The
+keep conditions are unchanged. If they fail under DeepSeek, heading is reverted to the
+`text` default and the threshold to the text arm's sweep value.
