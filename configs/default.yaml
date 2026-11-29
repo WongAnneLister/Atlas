@@ -211,7 +211,7 @@ gate:
   good_count_cap: 3
   policy_nouns: [refund, return, warranty, coupon, shipping, delivery, exchange, cancellation, payment]
   untuned_threshold: 0.5   # explicit demo/test placeholder; commit 13 replaces via sweep
-  threshold: 0.15 # selected by eval/reports/threshold_sweep.md at 9d9ee8ea72ebeefb3eeb557bce8d31d179c23d13
+  threshold: 0.31 # selected by eval/reports/threshold_sweep.md at ac7df246f4efe20cbe542d8db56d3c3a985eb7de
   # Round three (eval/reports/gate_round3.md). Earlier behaviour: neutral, false, false, lowest.
   key_hit_without_terms: exclude
   entity_terms: true

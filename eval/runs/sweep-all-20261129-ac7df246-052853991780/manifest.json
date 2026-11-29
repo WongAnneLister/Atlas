@@ -1,0 +1,80 @@
+{
+  "kind": "sweep",
+  "split": "all",
+  "git_sha": "ac7df246f4efe20cbe542d8db56d3c3a985eb7de",
+  "config_hash": "c9f414a8429fa641491628c0f231b046fe13f59b256c2f673798439a05b77d15",
+  "models": {
+    "embedding": "BAAI/bge-m3",
+    "reranker": "BAAI/bge-reranker-v2-m3"
+  },
+  "datasets": {
+    "eval_v1": {
+      "version": "v1",
+      "sha256": "fe82c904801b17c7ba8162f01f4d8807c9ee7a3fba3c8c01f341429e17202cf9"
+    }
+  },
+  "seed": 17,
+  "dirty": false,
+  "started_at": "2026-11-29T05:28:53.991780Z",
+  "ended_at": "2026-11-29T05:28:54.272903Z",
+  "cost_usd": null,
+  "cost_note": "price not set",
+  "command": [
+    "python",
+    "-m",
+    "eval.sweep",
+    "--dev-cache",
+    "/tmp/atlas-r35/sweep/gate_scores_dev.jsonl",
+    "--test-cache",
+    "/tmp/atlas-r35/sweep/gate_scores_test.jsonl"
+  ],
+  "source": {
+    "dev_metadata": {
+      "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+      "record_type": "metadata",
+      "git_sha": "93168f630ed7c17e78f452b3b5586d766d3ababb",
+      "config_hash": "76ac243d328214c8db10183be3dda979fa5e1384b992f10663adbdd98da25dd0",
+      "eval_file_hash": "fe82c904801b17c7ba8162f01f4d8807c9ee7a3fba3c8c01f341429e17202cf9",
+      "corpus_hash": "60e259f600ed4ae895106d14385edcb6cfcf12071ec0219a32a936a209c5c6fd",
+      "split": "dev",
+      "date": "2026-11-28T17:25:38.649948+00:00",
+      "models": {
+        "embedding": "BAAI/bge-m3",
+        "reranker": "BAAI/bge-reranker-v2-m3"
+      },
+      "dataset_versions": {
+        "flipkart_faqs": "NebulaByte/E-Commerce_FAQs@66a7c3105e6001ce7a314f113597b27a7b2e6228",
+        "philips_manuals": "InfiniFlow/Ecommerce-Customer-Service-Workflow@563e41c016e3d27a4501785e76cc0f3e6fd3fc84",
+        "maktek_faqs": "MakTek/Customer_support_faqs_dataset@858a539411eaeb97cc2c78e3262d067abe8fa240",
+        "bitext": "bitext/Bitext-customer-support-llm-chatbot-training-dataset@430d1a89bd93bd1fa23c16f29dd53e73f0087443"
+      }
+    },
+    "test_metadata": {
+      "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+      "record_type": "metadata",
+      "git_sha": "93168f630ed7c17e78f452b3b5586d766d3ababb",
+      "config_hash": "76ac243d328214c8db10183be3dda979fa5e1384b992f10663adbdd98da25dd0",
+      "eval_file_hash": "fe82c904801b17c7ba8162f01f4d8807c9ee7a3fba3c8c01f341429e17202cf9",
+      "corpus_hash": "60e259f600ed4ae895106d14385edcb6cfcf12071ec0219a32a936a209c5c6fd",
+      "split": "test",
+      "date": "2026-11-28T17:57:18.157982+00:00",
+      "models": {
+        "embedding": "BAAI/bge-m3",
+        "reranker": "BAAI/bge-reranker-v2-m3"
+      },
+      "dataset_versions": {
+        "flipkart_faqs": "NebulaByte/E-Commerce_FAQs@66a7c3105e6001ce7a314f113597b27a7b2e6228",
+        "philips_manuals": "InfiniFlow/Ecommerce-Customer-Service-Workflow@563e41c016e3d27a4501785e76cc0f3e6fd3fc84",
+        "maktek_faqs": "MakTek/Customer_support_faqs_dataset@858a539411eaeb97cc2c78e3262d067abe8fa240",
+        "bitext": "bitext/Bitext-customer-support-llm-chatbot-training-dataset@430d1a89bd93bd1fa23c16f29dd53e73f0087443"
+      }
+    },
+    "threshold": 0.31,
+    "rule": "midpoint",
+    "statistics": {
+      "n_resamples": 2000,
+      "seed": 17,
+      "alpha": 0.05
+    }
+  }
+}

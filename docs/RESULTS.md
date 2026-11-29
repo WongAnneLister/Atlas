@@ -23,7 +23,7 @@ show how much uncertainty remains. See [the eval platform guide](EVAL_PLATFORM.m
 | Full graph · test | latency_p95 | 12.0432 [8.2355, 23.0948] | [`e2e.md`](../eval/reports/e2e.md) |
 | Evidence gate alone | dev.false_accept | 0/30 · 0.00% [0.00%, 0.00%] (upper bounds: 10.0% rule of three, 11.4% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
 | Evidence gate alone | dev.false_reject | 0/120 · 0.00% [0.00%, 0.00%] (upper bounds: 2.5% rule of three, 3.1% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
-| Evidence gate alone | test.false_accept | 1/30 · 3.33% [0.00%, 10.00%] | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
+| Evidence gate alone | test.false_accept | 0/30 · 0.00% [0.00%, 0.00%] (upper bounds: 10.0% rule of three, 11.4% Wilson) | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
 | Evidence gate alone | test.false_reject | 2/120 · 1.67% [0.00%, 4.17%] | [`threshold_sweep.md`](../eval/reports/threshold_sweep.md) |
 | Hybrid + rerank · test | test.hybrid_rerank.overall.recall@5 | 100.00% [100.00%, 100.00%] | [`retrieval.md`](../eval/reports/retrieval.md) |
 | Hybrid + rerank · test | test.hybrid_rerank.overall.mrr@5 | 99.38% [98.12%, 100.00%] | [`retrieval.md`](../eval/reports/retrieval.md) |
