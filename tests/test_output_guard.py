@@ -200,3 +200,52 @@ def test_interrupted_output_is_not_added_to_next_turn_history(monkeypatch) -> No
         graph.invoke({"messages": [HumanMessage(content="Hello again")]}, config)
     assert model.rewritten_messages
     assert private not in str(model.rewritten_messages[0])
+
+
+def _cited(text: str, answer: str) -> ConversationState:
+    source = RetrievedChunk(
+        chunk_id="faq",
+        doc_id="faq",
+        section_id="payments.flipkart_faqs.supercoins",
+        title="Payments",
+        heading_path="Payments",
+        text=text,
+        n_tokens=40,
+        scores={},
+    )
+    record = CitationRecord(n=1, chunk_id="faq", section_id=source.section_id, heading_path="FAQ")
+    return ConversationState(answer=answer, citations=[record], retrieval=[source])
+
+
+SUPERCOINS = (
+    "SuperCoins will be valid for one year and will expire by the end of the month in which "
+    "they were credited. You can redeem them on eligible orders."
+)
+
+
+def test_a_marker_at_the_end_of_a_part_covers_its_earlier_sentences(tmp_path: Path) -> None:
+    # 2026-11-29: 15 of 21 recent guardrail blocks were quoted policy sentences that sat
+    # before the part's only marker, so the check saw them as promises without a source.
+    guard = checks(tmp_path)
+    answer = (
+        "SuperCoins will be valid for one year and will expire by the end of the month in "
+        "which they were credited. You can redeem them on eligible orders. [1]"
+    )
+    assert not guard.unbacked_commitment(_cited(SUPERCOINS, answer))
+    # Each paragraph is closed by its own group; a paragraph without one has no evidence.
+    second = "\n\nA $50 credit will be added to your account."
+    assert guard.unbacked_commitment(_cited(SUPERCOINS, answer + second))
+    # A borrowed marker still needs a source that states the promise and its terms.
+    made_up = "A full refund will be approved today. You can redeem them on eligible orders. [1]"
+    assert guard.unbacked_commitment(_cited(SUPERCOINS, made_up))
+
+
+def test_credit_card_is_a_payment_method_not_a_credit(tmp_path: Path) -> None:
+    guard = checks(tmp_path)
+    state = ConversationState(
+        answer="You'll need to pay the total amount as per your credit card billing cycle."
+    )
+    assert not guard.unbacked_commitment(state)
+    assert guard.unbacked_commitment(
+        state.model_copy(update={"answer": "You'll get a store credit on your next order."})
+    )

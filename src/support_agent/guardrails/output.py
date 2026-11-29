@@ -25,7 +25,8 @@ _TERMS = {
     "refund": re.compile(r"\brefund(?:ed|s)?\b", re.IGNORECASE),
     "compensation": re.compile(r"\bcompensat\w*\b", re.IGNORECASE),
     "discount": re.compile(r"\bdiscount\w*\b", re.IGNORECASE),
-    "credit": re.compile(r"\bcredit(?:ed|s)?\b", re.IGNORECASE),
+    # "credit card" names a payment method, not money credited to the customer.
+    "credit": re.compile(r"\bcredit(?:ed|s)?\b(?!\s+cards?\b)", re.IGNORECASE),
     "delivery": re.compile(r"\b(?:arriv\w*|deliver\w*)\b", re.IGNORECASE),
 }
 _PROMISE = re.compile(
@@ -90,6 +91,26 @@ def _backed(sentence: str, kinds: set[str], sources: list[str]) -> bool:
     return False
 
 
+def _sentence_markers(answer: str) -> list[tuple[str, list[str]]]:
+    """Each sentence with the citation markers that cover it.
+
+    Answers put one marker group at the end of each part ("S1. S2. [1]"), so a sentence
+    without its own markers is covered by the next marked sentence of its paragraph. A
+    sentence with no marker after it in its paragraph has no evidence.
+    """
+    covered: list[tuple[str, list[str]]] = []
+    for paragraph in re.split(r"\n\s*\n", answer):
+        sentences = answer_sentences(paragraph)
+        markers = [_MARKER.findall(sentence) for sentence in sentences]
+        closing: list[str] = []
+        local: list[tuple[str, list[str]]] = []
+        for index in range(len(sentences) - 1, -1, -1):
+            closing = markers[index] or closing
+            local.append((sentences[index], closing))
+        covered.extend(reversed(local))
+    return covered
+
+
 class OutputChecks:
     def __init__(
         self, settings: OutputGuardSettings, prompts: Path, *, exclude_prompts: Collection[str] = ()
@@ -143,8 +164,8 @@ class OutputChecks:
             lambda match: f"{match[2].rstrip()}{match[1]} ",
             state.answer,
         )
-        for sentence in answer_sentences(cited_answer):
-            cited = [sources[number] for number in _MARKER.findall(sentence) if number in sources]
+        for sentence, numbers in _sentence_markers(cited_answer):
+            cited = [sources[number] for number in numbers if number in sources]
             for clause in _CLAUSE.split(sentence):
                 kinds = _commitment(clause)
                 # Only pending requests are possible here. Policy cannot confirm approval.
