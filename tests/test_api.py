@@ -214,6 +214,7 @@ async def test_refund_interrupt_and_resume(seeded: Any, select_order: bool) -> N
         assert names(initial) == ["meta", "interrupt", "done"]
         picker = initial[1][1]
         assert picker["type"] == "order_picker"
+        assert picker["allow_manual_entry"] is True
         assert initial[-1][1]["gate"] is None
         _, service = seeded
         choices = service.list_recent_orders(REQUEST["customer_id"])

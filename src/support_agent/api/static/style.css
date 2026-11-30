@@ -45,6 +45,8 @@ h1 { margin: 0 0 .4rem; font-size: 1.7rem; }
 .citation { border-radius: .4rem; padding: .1rem .3rem; background: #cee3f7; }
 .picker p { margin: 0 0 .4rem; }
 .picker button { display: block; text-align: left; margin: .35rem 0; }
+.picker-manual { display: flex; gap: .5rem; margin: .45rem 0; }
+.picker-manual button { margin: 0; }
 button, select, input { font: inherit; }
 button, select, input[type="text"] { padding: .35rem .55rem; border-radius: .4rem; }
 button:not(:disabled) { cursor: pointer; }

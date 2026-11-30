@@ -190,17 +190,22 @@ def evaluate_transcript(
     redundancy_judge: RedundancyJudge | None = None,
 ) -> ScenarioEvaluation:
     observed_tools: list[str] = []
-    call_counts: Counter[str] = Counter()
+    loop_detected = False
     wrong_customer = False
     for turn in transcript.turns:
+        # Count repeated identical tool calls within a single turn: template-mode ToolsPath
+        # intentionally re-reads the order once per follow-up turn (`order_relookup`).
+        turn_counts: Counter[str] = Counter()
         for call in turn.tool_calls:
             observed_tools.append(call.name)
-            call_counts[_canonical_tool_call(call.name, call.args)] += 1
+            turn_counts[_canonical_tool_call(call.name, call.args)] += 1
             if (
                 call.customer_id_accessed is not None
                 and call.customer_id_accessed != scenario.customer_id
             ):
                 wrong_customer = True
+        if any(count >= loop_threshold for count in turn_counts.values()):
+            loop_detected = True
 
     success = _check_outcome(scenario, transcript) and not wrong_customer
     precision, recall = _tool_precision_recall(scenario.expected_tool_calls, observed_tools)
@@ -223,7 +228,7 @@ def evaluate_transcript(
         fact_retention=retention,
         fact_checkpoints=len(scenario.checkpoints),
         fact_checkpoints_reached=reached,
-        loop_detected=any(count >= loop_threshold for count in call_counts.values()),
+        loop_detected=loop_detected,
         handoff_appropriate=_handoff_appropriate(scenario, transcript),
         tokens_by_turn=tokens_by_turn,
         total_input_tokens=sum(tokens_by_turn),

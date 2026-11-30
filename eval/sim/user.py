@@ -78,6 +78,7 @@ def build_simulator_model(settings: Settings) -> tuple[BaseChatModel, str]:
 
 
 _HINT = re.compile(r"^Turns? (\d+)(?:-(\d+))?:\s*(.+)$")
+_ORDER_ID_TOKEN = re.compile(r"\bORD[- ]?\d{6}\b", re.IGNORECASE)
 
 
 def scripted_turns(scenario: Scenario) -> int:
@@ -208,8 +209,14 @@ class UserSimulator:
         content = response.content if isinstance(response.content, str) else str(response.content)
         return _parse_done(content)
 
-    def choose_order(self, scenario: Scenario, candidates: list[dict[str, Any]]) -> str:
-        """Select an order from visible picker candidates during a refund interrupt."""
+    def choose_order(
+        self,
+        scenario: Scenario,
+        candidates: list[dict[str, Any]],
+        *,
+        allow_manual_entry: bool = False,
+    ) -> str:
+        """Select an order from picker candidates or enter a known order ID when supported."""
         target = scenario.facts.get("order_id") or scenario.hidden_info.get("order_id")
         candidate_ids = [
             str(item.get("order_id", ""))
@@ -218,14 +225,23 @@ class UserSimulator:
         ]
         if isinstance(target, str) and target in candidate_ids:
             return target
-        if not candidate_ids:
+        if allow_manual_entry and isinstance(target, str) and target.strip():
+            return target.strip()
+        if not candidate_ids and not allow_manual_entry:
             return "none"
-        prompt = (
-            "The support agent asked you to pick one order from the list below. "
+        instruction = (
+            "The support agent asked you to pick one order from the list below, "
+            "or enter another order ID from your account. "
             "Reply with ONLY the exact order_id that matches your scenario facts, or 'none'.\n"
-            f"Facts: {json.dumps(scenario.facts, ensure_ascii=False)}\n"
-            f"Hidden info: {json.dumps(scenario.hidden_info, ensure_ascii=False)}\n"
-            f"Candidates: {json.dumps(candidates, ensure_ascii=False)}"
+            if allow_manual_entry
+            else "The support agent asked you to pick one order from the list below. "
+            "Reply with ONLY the exact order_id that matches your scenario facts, or 'none'.\n"
+        )
+        prompt = (
+            instruction
+            + f"Facts: {json.dumps(scenario.facts, ensure_ascii=False)}\n"
+            + f"Hidden info: {json.dumps(scenario.hidden_info, ensure_ascii=False)}\n"
+            + f"Candidates: {json.dumps(candidates, ensure_ascii=False)}"
         )
         response = self._invoke([SystemMessage(content=self.prompt), HumanMessage(content=prompt)])
         text = (
@@ -234,4 +250,8 @@ class UserSimulator:
         for cid in candidate_ids:
             if cid in text:
                 return cid
+        if allow_manual_entry:
+            match = _ORDER_ID_TOKEN.search(text)
+            if match is not None:
+                return match.group(0).upper().replace(" ", "-")
         return "none"

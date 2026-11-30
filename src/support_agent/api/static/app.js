@@ -25,8 +25,8 @@ function syncControls() {
   message.disabled = send.disabled = Boolean(activeRequest || picker || !sessionToken);
   memoriesRefresh.disabled = Boolean(!sessionToken);
   memoriesClear.disabled = Boolean(!sessionToken || !memoriesList.children.length);
-  for (const button of picker?.querySelectorAll("button") ?? []) {
-    button.disabled = Boolean(activeRequest || !sessionToken);
+  for (const control of picker?.querySelectorAll("button, input") ?? []) {
+    control.disabled = Boolean(activeRequest || !sessionToken);
   }
 }
 
@@ -181,7 +181,7 @@ function renderCitations(bubble, answer, citations) {
   }
 }
 
-function showPicker(orders) {
+function showPicker(orders, allowManualEntry = false) {
   picker = addMessage("picker");
   const prompt = document.createElement("p");
   prompt.textContent = "Which order is this about?";
@@ -192,6 +192,25 @@ function showPicker(orders) {
       order.total + " " + order.currency, order.item_names.join(", "),
     ].join(" · ");
     addChoice(order.order_id, label);
+  }
+  if (allowManualEntry) {
+    const form = document.createElement("form");
+    form.className = "picker-manual";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.placeholder = "Or enter order ID (e.g. ORD-000001)";
+    input.maxLength = 128;
+    input.setAttribute("aria-label", "Order ID");
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.textContent = "Use order ID";
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (value) run("resume", { value });
+    });
+    form.append(input, submit);
+    picker.append(form);
   }
   addChoice("none", "None of these");
   syncControls();
@@ -312,7 +331,7 @@ async function run(endpoint, payload) {
       } else if (event === "citations" && bubble) {
         renderCitations(bubble, answer, data);
       } else if (event === "interrupt" && data.type === "order_picker") {
-        showPicker(data.orders);
+        showPicker(data.orders, Boolean(data.allow_manual_entry));
       } else if (event === "error") {
         addMessage("error", "The request failed (" + data.error_type + ").");
       } else if (event === "handoff") {

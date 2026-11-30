@@ -61,7 +61,12 @@ class ReplayCustomer(UserSimulator):
         turn = self.turns.get(turn_index)
         return SimReply(text=turn.user_message if turn else "", done=turn is None)
 
-    def choose_order(self, scenario: Scenario, candidates: list[dict[str, Any]]) -> str:
+    def choose_order(
+        self,
+        scenario: Scenario,
+        candidates: list[dict[str, Any]],
+        **_: Any,
+    ) -> str:
         turn = next((t for t in self.turns.values() if t.resume_choice), None)
         return turn.resume_choice if turn and turn.resume_choice else "none"
 

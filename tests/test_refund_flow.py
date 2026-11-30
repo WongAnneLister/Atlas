@@ -378,9 +378,68 @@ def test_foreign_order_is_not_leaked_and_invalid_picker_choice_hands_off(seeded:
             {"messages": [HumanMessage(content=f"Refund {foreign}")], "customer_id": "CUST-0001"},
             config,
         )
+        assert paused["__interrupt__"][0].value["allow_manual_entry"] is True
         orders = paused["__interrupt__"][0].value["orders"]
         assert foreign not in {item["order_id"] for item in orders}
         result = graph.invoke(Command(resume=foreign), config)
+    assert result["handoff"].reason.value == "order_not_found"
+    assert main.decision_calls == 0
+
+
+@pytest.mark.parametrize("manual_input", ["ORD-000001", "ord 000001"])
+def test_picker_allows_manual_owned_order_outside_recent_list(
+    seeded: Any, manual_input: str
+) -> None:
+    settings, service = seeded
+    recent_ids = {order.order_id for order in service.list_recent_orders("CUST-0001")}
+    assert "ORD-000001" not in recent_ids
+    order = service.get_order("ORD-000001", "CUST-0001")
+    main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
+    with deps(settings, service, main) as graph_deps:
+        graph = build_graph(graph_deps)
+        config = {"configurable": {"thread_id": f"manual-{manual_input}"}}
+        paused = graph.invoke(
+            {
+                "messages": [HumanMessage(content="I want a refund for my order")],
+                "customer_id": "CUST-0001",
+            },
+            config,
+        )
+        picker = paused["__interrupt__"][0].value
+        assert picker["type"] == "order_picker"
+        assert picker["allow_manual_entry"] is True
+        assert "ORD-000001" not in {item["order_id"] for item in picker["orders"]}
+        result = graph.invoke(Command(resume=manual_input), config)
+    assert result["trace"] == [
+        "input_guard",
+        "rewrite",
+        "classify",
+        "after_sales",
+        "refund_identify",
+        "refund_load",
+        "refund_retrieve",
+        "refund_decide",
+        "refund_act",
+        "output_guard",
+    ]
+    assert result["refund_request"]["order_id"] == "ORD-000001"
+    assert main.decision_calls == 1
+
+
+def test_picker_manual_entry_rejects_unknown_order_id(seeded: Any) -> None:
+    settings, service = seeded
+    main = DecisionFake(responses=["unused"], decisions=[])
+    with deps(settings, service, main) as graph_deps:
+        graph = build_graph(graph_deps)
+        config = {"configurable": {"thread_id": "manual-unknown"}}
+        graph.invoke(
+            {
+                "messages": [HumanMessage(content="Please refund my order")],
+                "customer_id": "CUST-0001",
+            },
+            config,
+        )
+        result = graph.invoke(Command(resume="ORD-999999"), config)
     assert result["handoff"].reason.value == "order_not_found"
     assert main.decision_calls == 0
 

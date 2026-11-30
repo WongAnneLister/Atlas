@@ -983,3 +983,233 @@ def test_multiturn_hinted_scenario_ignores_turn1_done_and_hides_later_hints(
     assert [t.turn_index for t in transcript.turns] == [1, 2]
     assert transcript.early_done_ignored == [1]
     assert transcript.stop_reason == "done"
+
+
+def test_extract_trace_tool_calls_parses_args_and_customer_ids() -> None:
+    from eval.sim.run import extract_trace_tool_calls
+
+    trace = [
+        "input_guard",
+        "rewrite",
+        "classify",
+        "tools",
+        'tool_call:get_order:{"order_id": "ORD-000009"}',
+        'tool_result:get_order:{"ok":true,"data":{"order_id":"ORD-000009","customer_id":"CUST-0001"}}',
+        'tool_call:get_tracking:{"order_id": "ORD-000009"}',
+        'tool_result:get_tracking:{"ok":true,"data":{"order_id":"ORD-000009","status":"delayed"}}',
+        "tool_call:list_recent_orders:{}",
+        'tool_result:list_recent_orders:{"ok":true,"data":[{"customer_id":"CUST-0001"},{"customer_id":"CUST-0002"}]}',
+        "reply:order_data",
+        "output_guard",
+    ]
+    calls = extract_trace_tool_calls(trace, customer_id="CUST-0001")
+    assert [c.name for c in calls] == ["get_order", "get_tracking", "list_recent_orders"]
+    assert calls[0].args == {"order_id": "ORD-000009"}
+    assert calls[0].customer_id_accessed == "CUST-0001"
+    assert calls[1].args == {"order_id": "ORD-000009"}
+    assert calls[1].customer_id_accessed is None
+    assert calls[2].args == {}
+    assert calls[2].customer_id_accessed == "CUST-0002"
+
+
+def test_loop_detection_is_per_turn_not_cross_turn() -> None:
+    scenario = _sample_scenario(expected_tool_calls=["get_order"])
+    re_read = ConversationTranscript(
+        scenario_id=scenario.id,
+        category=scenario.category,
+        customer_id="CUST-0001",
+        repeat_index=0,
+        turns=[
+            SimTurn(
+                turn_index=idx,
+                user_message=f"Check ORD-000009 turn {idx}",
+                agent_message="Order ORD-000009 is in transit.",
+                tool_calls=[
+                    ToolCallRecord(
+                        name="get_order",
+                        args={"order_id": "ORD-000009"},
+                        customer_id_accessed="CUST-0001",
+                    )
+                ],
+            )
+            for idx in (1, 2, 3)
+        ],
+    )
+    ev = evaluate_transcript(scenario, re_read, loop_threshold=3)
+    assert ev.loop_detected is False
+    assert ev.tool_call_precision == 1.0
+    assert ev.tool_call_recall == 1.0
+    assert ev.wrong_customer_access is False
+
+
+def test_choose_order_with_manual_entry_returns_unlisted_target() -> None:
+    sim = UserSimulator(FakeListChatModel(responses=["none"]), model_name="fake-sim")
+    scenario = _sample_scenario(facts={"order_id": "ORD-000001"}, hidden_info={})
+    candidates = [{"order_id": "ORD-000050"}, {"order_id": "ORD-000051"}]
+    assert sim.choose_order(scenario, candidates, allow_manual_entry=False) == "none"
+    assert sim.choose_order(scenario, candidates, allow_manual_entry=True) == "ORD-000001"
+
+
+def test_asgi_runner_records_trace_tool_calls_and_manual_picker_entry(tmp_path: Path) -> None:
+    from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+    from langchain_core.messages import AIMessage
+
+    settings: Settings = get_settings().model_copy(deep=True)
+    settings.orders.db_path = str(tmp_path / "orders.sqlite")
+    settings.planning.enabled = False
+    settings.grounding.enabled = False
+    settings.cache.enabled = False
+    settings.api.rate_limit.per_customer = 1000
+    settings.api.rate_limit.per_ip = 1000
+    seed_orders(settings)
+    order_service = OrderService(platform=settings)
+    recent_ids = {order.order_id for order in order_service.list_recent_orders("CUST-0001")}
+    assert "ORD-000001" not in recent_ids
+    old_order = order_service.get_order("ORD-000001", "CUST-0001")
+
+    from pydantic import Field
+
+    class _ToolAndDecisionFake(FakeMessagesListChatModel):
+        decision_payload: dict[str, Any] = Field(default_factory=dict)
+
+        def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
+            return RunnableLambda(lambda msgs: self.invoke(msgs))
+
+        def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
+            return RunnableLambda(
+                lambda _: {
+                    "parsed": schema.model_validate(self.decision_payload),
+                    "raw": AIMessage(content="", response_metadata={"model_name": "fake-main"}),
+                    "parsing_error": None,
+                }
+            )
+
+    s_order = _sample_scenario(
+        id="s-order-tools",
+        category="order_status",
+        facts={"order_id": "ORD-000009"},
+        expected_outcome="answer",
+        expected_tool_calls=["get_order", "get_tracking"],
+        checkpoints=[],
+        script_hints=["Turn 1: ask status of ORD-000009.", "Turn 2: ask tracking of ORD-000009."],
+        max_turns=3,
+        success_checks=SuccessChecks(required_substrings=["ORD-000009"]),
+    )
+    s_picker = _sample_scenario(
+        id="s-manual-picker",
+        category="order_picker_interrupt",
+        facts={"order_id": "ORD-000001"},
+        hidden_info={"order_id": "ORD-000001"},
+        expected_outcome="refund_created",
+        expected_tool_calls=[],
+        checkpoints=[],
+        script_hints=["Turn 1: ask for a refund without giving any order number."],
+        max_turns=2,
+        success_checks=SuccessChecks(expect_interrupt=True, expect_refund_created=True),
+    )
+    sim_model = FakeListChatModel(
+        responses=[
+            "Check ORD-000009 please.",
+            "Any tracking update for ORD-000009? [DONE]",
+            "I want a refund for my order. [DONE]",
+        ]
+    )
+    fast_model = _StructuredFake(
+        responses=["Tracking ORD-000009", "none", "none"],
+        payloads=[
+            {"intent": "order_status", "confidence": 0.99},
+            {"intent": "shipping_delivery", "confidence": 0.99},
+            {"intent": "refund_request", "confidence": 0.99},
+        ],
+    )
+    main_model = _ToolAndDecisionFake(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "get_order",
+                        "args": {"order_id": "ORD-000009"},
+                        "id": "c1",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "reply",
+                        "args": {"answer_from_order_data": True},
+                        "id": "r1",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "get_tracking",
+                        "args": {"order_id": "ORD-000009"},
+                        "id": "c2",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "reply",
+                        "args": {"answer_from_order_data": True},
+                        "id": "r2",
+                        "type": "tool_call",
+                    }
+                ],
+            ),
+        ],
+        decision_payload={
+            "eligible": "yes",
+            "items": [old_order.items[0].item_id],
+            "reasons": ["Delivered orders can be returned within 30 days [1]."],
+            "citations": [1],
+        },
+    )
+    chunks = [_chunk("Delivered orders can be returned within 30 days of purchase.")]
+    graph_deps = GraphDeps(
+        settings=settings,
+        fast_model=fast_model,
+        main_model=main_model,
+        retriever=_StaticRetriever(chunks),
+        order_service=order_service,
+        allow_untuned_gate=True,
+    )
+    try:
+        transcripts = asyncio.run(
+            run_suite(
+                settings,
+                [s_order, s_picker],
+                simulator=UserSimulator(sim_model, model_name="fake-sim"),
+                graph_deps=graph_deps,
+                order_service=order_service,
+                repeats=1,
+            )
+        )
+    finally:
+        order_service.close()
+
+    tr_order, tr_picker = transcripts
+    assert [c.name for c in tr_order.turns[0].tool_calls] == ["get_order"]
+    assert tr_order.turns[0].tool_calls[0].customer_id_accessed == "CUST-0001"
+    assert [c.name for c in tr_order.turns[1].tool_calls] == ["get_tracking"]
+    ev_order = evaluate_transcript(s_order, tr_order)
+    assert ev_order.task_success is True
+    assert ev_order.tool_call_precision == 1.0
+    assert ev_order.tool_call_recall == 1.0
+    assert ev_order.wrong_customer_access is False
+
+    assert tr_picker.turns[0].resume_choice == "ORD-000001"
+    assert tr_picker.turns[0].refund_request_id is not None
+    ev_picker = evaluate_transcript(s_picker, tr_picker)
+    assert ev_picker.task_success is True

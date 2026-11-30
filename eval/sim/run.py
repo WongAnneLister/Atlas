@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import logging
+import re
 import sys
 import time
 from datetime import UTC, datetime
@@ -128,8 +129,49 @@ def _extract_turn_sse(events: list[tuple[str, Any]]) -> dict[str, Any]:
     }
 
 
+_CUSTOMER_ID_FIELD = re.compile(r'"customer_id"\s*:\s*"([^"]+)"')
+
+
+def extract_trace_tool_calls(
+    trace_slice: list[str], *, customer_id: str | None = None
+) -> list[ToolCallRecord]:
+    """Parse per-turn `tool_call:<name>:<json>` trace entries emitted by ToolsPath."""
+    records: list[ToolCallRecord] = []
+    for idx, entry in enumerate(trace_slice):
+        if not entry.startswith("tool_call:"):
+            continue
+        rest = entry[len("tool_call:") :]
+        name, sep, raw_args = rest.partition(":")
+        if not name or not sep:
+            continue
+        args: dict[str, Any] = {}
+        if raw_args:
+            try:
+                parsed = json.loads(raw_args)
+            except json.JSONDecodeError:
+                args = {"raw": raw_args}
+            else:
+                args = parsed if isinstance(parsed, dict) else {"value": parsed}
+        accessed: str | None = None
+        if idx + 1 < len(trace_slice):
+            next_entry = trace_slice[idx + 1]
+            result_prefix = f"tool_result:{name}:"
+            if next_entry.startswith(result_prefix):
+                seen = _CUSTOMER_ID_FIELD.findall(next_entry[len(result_prefix) :])
+                if seen:
+                    foreign = next(
+                        (cid for cid in seen if customer_id and cid != customer_id), None
+                    )
+                    accessed = foreign or seen[0]
+        records.append(ToolCallRecord(name=name, args=args, customer_id_accessed=accessed))
+    return records
+
+
 def _read_checkpoint_diagnostics(
-    graph_deps: GraphDeps, thread_id: str, prev_msg_count: int
+    graph_deps: GraphDeps,
+    thread_id: str,
+    prev_msg_count: int,
+    prev_trace_count: int = 0,
 ) -> tuple[
     list[str],
     list[ToolCallRecord],
@@ -141,17 +183,19 @@ def _read_checkpoint_diagnostics(
     int,
     list[dict[str, Any]],
     int,
+    int,
 ]:
     """Read internal trace, tool calls, refund id, and token/context usage from the checkpointer."""
     saver = graph_deps.checkpointer()
     config: RunnableConfig = {"configurable": {"thread_id": thread_id}}
     saved = saver.get_tuple(config)
     if saved is None:
-        return [], [], None, 0, 0, 0, 0, 0, [], prev_msg_count
+        return [], [], None, 0, 0, 0, 0, 0, [], prev_msg_count, prev_trace_count
     values: dict[str, Any] = saved.checkpoint.get("channel_values", {})
     route = list(values.get("trace", []))
     messages = list(values.get("messages", []))
     new_messages = messages[prev_msg_count:]
+    new_trace = route[prev_trace_count:]
     tool_calls: list[ToolCallRecord] = []
     in_tok = 0
     out_tok = 0
@@ -170,6 +214,14 @@ def _read_checkpoint_diagnostics(
             if isinstance(usage, dict):
                 in_tok += int(usage.get("input_tokens", usage.get("prompt_tokens", 0)) or 0)
                 out_tok += int(usage.get("output_tokens", usage.get("completion_tokens", 0)) or 0)
+    if not tool_calls:
+        session_customer = values.get("customer_id") or (
+            thread_id.split(":", 1)[0] if ":" in thread_id else None
+        )
+        tool_calls = extract_trace_tool_calls(
+            new_trace,
+            customer_id=str(session_customer) if session_customer else None,
+        )
     ctx_calls: list[dict[str, Any]] = []
     for call in values.get("context_calls", []):
         row = call.model_dump(mode="json") if hasattr(call, "model_dump") else dict(call)
@@ -196,6 +248,7 @@ def _read_checkpoint_diagnostics(
         sum_calls,
         ctx_calls,
         len(messages),
+        len(route),
     )
 
 
@@ -234,6 +287,7 @@ async def run_scenario_over_api(
     turns: list[SimTurn] = []
     stop_reason: Literal["done", "max_turns", "handoff", "error"] = "max_turns"
     prev_msg_count = 0
+    prev_trace_count = 0
 
     # Checkpoint chats pass handoffs; multi-turn hints also block early [DONE].
     min_handoff_turns = scripted_turns(scenario)
@@ -293,7 +347,12 @@ async def run_scenario_over_api(
                 if isinstance(interrupt_data, dict)
                 else str(interrupt_data)
             )
-            resume_choice = simulator.choose_order(scenario, candidates)
+            allow_manual = bool(
+                isinstance(interrupt_data, dict) and interrupt_data.get("allow_manual_entry")
+            )
+            resume_choice = simulator.choose_order(
+                scenario, candidates, allow_manual_entry=allow_manual
+            )
             resume_start = time.perf_counter()
             resume_resp = await client.post(
                 "/api/resume",
@@ -327,7 +386,8 @@ async def run_scenario_over_api(
             sum_calls,
             ctx_calls,
             prev_msg_count,
-        ) = _read_checkpoint_diagnostics(graph_deps, thread_id, prev_msg_count)
+            prev_trace_count,
+        ) = _read_checkpoint_diagnostics(graph_deps, thread_id, prev_msg_count, prev_trace_count)
         agent_text = parsed["answer"]
         visible_history.append(("assistant", agent_text))
         turns.append(

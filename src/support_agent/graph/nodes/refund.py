@@ -105,20 +105,38 @@ class RefundPath:
         except Exception as error:
             return self._identify_unavailable(state, error)
         choices = [self._order_choice(order) for order in orders]
-        selected = interrupt({"type": "order_picker", "orders": choices})
-        if selected == "none" or not isinstance(selected, str):
+        selected = interrupt(
+            {"type": "order_picker", "orders": choices, "allow_manual_entry": True}
+        )
+        if not isinstance(selected, str):
             return {
                 **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
                 "trace": [*state.trace, "after_sales", "refund_identify", "handoff"],
             }
-        selected = selected.upper().replace(" ", "-")
-        if selected not in {choice["order_id"] for choice in choices}:
+        raw_selected = selected.strip()
+        if not raw_selected or raw_selected.lower() == "none":
             return {
                 **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
-                "trace": [*state.trace, "refund_identify", "handoff"],
+                "trace": [*state.trace, "after_sales", "refund_identify", "handoff"],
             }
+        id_match = ORDER_ID.search(raw_selected)
+        candidate_id = (
+            id_match.group(0).upper().replace(" ", "-")
+            if id_match
+            else raw_selected.upper().replace(" ", "-")
+        )
+        if candidate_id not in {choice["order_id"] for choice in choices}:
+            try:
+                service.get_order(candidate_id, state.customer_id or "")
+            except (OrderNotFound, ValueError):
+                return {
+                    **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
+                    "trace": [*state.trace, "refund_identify", "handoff"],
+                }
+            except Exception as error:
+                return self._identify_unavailable(state, error)
         return {
-            "refund_order_id": selected,
+            "refund_order_id": candidate_id,
             "refund_candidates": choices,
             "trace": [*state.trace, "after_sales", "refund_identify"],
         }
