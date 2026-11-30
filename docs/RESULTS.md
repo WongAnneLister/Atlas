@@ -30,7 +30,7 @@ show how much uncertainty remains. See [the eval platform guide](EVAL_PLATFORM.m
 | Intent holdout | accuracy | 383/420 · 91.19% [88.10%, 93.81%] | [`intent.md`](../eval/reports/intent.md) |
 | Intent holdout | path_accuracy | 386/420 · 91.90% [89.05%, 94.29%] | [`intent.md`](../eval/reports/intent.md) |
 | Intent holdout | parse_failure_rate | 0/420 · 0.00% [0.00%, 0.00%] (upper bounds: 0.7% rule of three, 0.9% Wilson) | [`intent.md`](../eval/reports/intent.md) |
-| Hallucination audit · test | judge_flagged (kappa: n/a (0/30 labels)) | 8/150 · 5.33% [2.00%, 9.33%] | [`hallucination_review.md`](../eval/reports/hallucination_review.md) |
+| Hallucination audit · test | judge_flagged (kappa: n/a (0/30 labels)) | 2/150 · 1.33% [0.00%, 3.33%] | [`hallucination_review.md`](../eval/reports/hallucination_review.md) |
 
 <!-- STATS:END -->
 

@@ -1,0 +1,72 @@
+{
+  "kind": "judge",
+  "split": "test",
+  "git_sha": "7517430353ea04c97230ecae296688d72aa03126",
+  "config_hash": "235537769fa7eb8a88c2b6c445e22c1aebc8de0fadde7c94324314b73401ed03",
+  "models": {
+    "judge": "deepseek-flash"
+  },
+  "datasets": {
+    "eval_v1": {
+      "version": "v1",
+      "sha256": "fe82c904801b17c7ba8162f01f4d8807c9ee7a3fba3c8c01f341429e17202cf9"
+    }
+  },
+  "seed": 17,
+  "dirty": true,
+  "started_at": "2026-11-30T16:59:34.269488Z",
+  "ended_at": "2026-11-30T17:01:05.189260Z",
+  "cost_usd": null,
+  "cost_note": "usage not stored",
+  "command": [
+    "eval-judge",
+    "eval/runs/e2e-test-350916c.jsonl",
+    "--output",
+    "eval/sets/hallucination_review.csv",
+    "--report",
+    "eval/reports/hallucination_review.md"
+  ],
+  "source": {
+    "record_type": "metadata",
+    "git_sha": "350916c0d7bf9b0e564b9854dbea3b8a133bd923",
+    "config_hash": "5149f2acda825d3bf5a82f9254a93b9b17662787a27a3c2717ae6b6c5a520761",
+    "eval_file_hash": "fe82c904801b17c7ba8162f01f4d8807c9ee7a3fba3c8c01f341429e17202cf9",
+    "corpus_hash": "60e259f600ed4ae895106d14385edcb6cfcf12071ec0219a32a936a209c5c6fd",
+    "models": {
+      "fast": "deepseek-flash",
+      "main": "deepseek-flash"
+    },
+    "dataset_versions": {
+      "flipkart_faqs": "NebulaByte/E-Commerce_FAQs@66a7c3105e6001ce7a314f113597b27a7b2e6228",
+      "philips_manuals": "InfiniFlow/Ecommerce-Customer-Service-Workflow@563e41c016e3d27a4501785e76cc0f3e6fd3fc84",
+      "maktek_faqs": "MakTek/Customer_support_faqs_dataset@858a539411eaeb97cc2c78e3262d067abe8fa240",
+      "bitext": "bitext/Bitext-customer-support-llm-chatbot-training-dataset@430d1a89bd93bd1fa23c16f29dd53e73f0087443"
+    },
+    "split": "test",
+    "date": "2026-11-29T10:05:03.974779+00:00",
+    "customer_id": "CUST-0001",
+    "threshold": 0.31,
+    "code_hash": "bd5be8c5959e55ff131eb9b1761ad0b27d6d545fb8a04e4c8b0724c3b60741d2",
+    "prompt_hash": "7c84bfdb3e009049973c91bf611e9b2c52b3e6a1162c5cc8d99473c053af0d86",
+    "runtime": {
+      "langchain": "1.4.9",
+      "langchain-core": "1.7.6",
+      "langgraph": "1.2.20",
+      "langchain-deepseek": "1.1.1",
+      "langchain-openai": "1.7.4",
+      "openai": "3.48.0"
+    },
+    "chaos": null,
+    "endpoint_host": "api.deepseek.com",
+    "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+    "workers": 3,
+    "latency_comparable": false,
+    "rerank_scores": {
+      "cache": "scores.sqlite",
+      "profile": "0c9ef29f8d43452a83de0604bba4fd337f3f037feabb14ea32393a4c6cee62c1",
+      "from_cache": 8150,
+      "scored": 250
+    },
+    "audit_fingerprint": "e3c38d85675c37648cc43aeede749dc45ff5667a6711ec874d2ca3a59e0512c4"
+  }
+}
