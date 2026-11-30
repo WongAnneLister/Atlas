@@ -217,6 +217,19 @@ def _render_phase2_section(reports_dir: Path, link_prefix: str) -> list[str]:
     rt_benign = redteam.row("benign_lookalike", section="False blocks")[1].split(" (")[0]
     chunked = ctx_ab.row("`chunked`")
     nocache = ctx_ab.row("`chunked_nocache`")
+    kv_gpu_rows: list[str] = []
+    if "## 5. KV-level view (self-hosted GPU)" in ctx_ab.text:
+        kv_sec = "5. KV-level view (self-hosted GPU)"
+        kv_ch = ctx_ab.row("`chunked`", section=kv_sec)
+        kv_rol = ctx_ab.row("`rolling`", section=kv_sec)
+        kv_ch_p95 = kv_ch[6].split("/")[-1].strip()
+        kv_rol_p95 = kv_rol[6].split("/")[-1].strip()
+        kv_gpu_rows.append(
+            "| Context / Cache (GPU) | Self-hosted KV hit & TTFT speedup "
+            "(`chunked` vs no-cache; P95 vs `rolling`) "
+            f"| {kv_ch[3]} ({kv_ch[9]} TTFT, P95 {kv_ch_p95} vs {kv_rol_p95} ms) "
+            f"| {_link('context_ab.md', link_prefix)} |"
+        )
     mem_recall_off = mem_long.row("Cross-session fact use (recall)")[1].split(" (")[0]
     mem_recall_on = mem_long.row("Cross-session fact use (recall)")[2]
     mem_leaks = mem_long.row("Cross-customer leak rate (canaries)")[2]
@@ -250,6 +263,7 @@ def _render_phase2_section(reports_dir: Path, link_prefix: str) -> list[str]:
             f"| {chunked[4]} ({chunked[7]} vs {nocache[7]} units) "
             f"| {_link('context_ab.md', link_prefix)} |"
         ),
+        *kv_gpu_rows,
         (
             f"| Long-term Memory | Cross-session fact use in the reply (ON; OFF {mem_recall_off}) "
             f"| {mem_recall_on} | {_link('memory_long.md', link_prefix)} |"

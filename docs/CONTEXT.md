@@ -57,13 +57,24 @@ OpenAI, DeepSeek, and non-caching providers receive plain messages.
 Chunked compaction deliberately carries slightly more history tokens than aggressive per-turn
 trimming, trading raw token count for prefix stability so most tokens are billed at the
 provider's cache-read discount (0.1x on DeepSeek). In our four-arm A/B experiment on real
-DeepSeek (`eval/reports/context_ab.md`), that trade-off held on billed input units: `chunked`
-achieved the highest cache hit ratio (`79.9%`) and lowest effective input units per
-conversation (`1300.1` vs `1941.5` for `sliding`, `1989.7` for `rolling`, and `6989.0` for
-`chunked_nocache`), as well as the lowest P50 turn latency (`4.29 s` vs `9.61 s` / `9.96 s`).
-On the dev-only `chunk_turns` sweep (4, 6, 10), `chunk_turns=6` kept the best balance of cache
-hit ratio (`51.3%`) and task success (`33.33%`), so the default stays `6`. The optional vLLM
-KV-level benchmark (`bench/kv/`) was skipped on this host because no NVIDIA GPU is present.
+DeepSeek (`eval/reports/context_ab.md`), `chunked` achieved the highest cache hit ratio
+(`84.1%`) and lowest effective input units per conversation (`1374.9` vs `2258.8` for
+`sliding`, `2287.6` for `rolling`, and `5764.0` for the full-price `chunked_nocache`
+counterfactual). On the dev-only `chunk_turns` sweep (4, 6, 10), `chunk_turns=6` achieved the
+highest cache hit ratio (`68.9%`) and lowest effective units (`2160.5`), so the default stays
+`6`.
+
+To separate true GPU KV reuse from cloud billing counterfactuals, `make bench-kv` also measured
+all four arms on a self-hosted NVIDIA GeForce RTX 5070 Ti running `llama.cpp` `llama-server`
+(`qwen3-30b-a3b`, 3 conversations x 20 turns = 60 turns/arm, SSE `cached_tokens` cross-checked
+against Prometheus `/metrics` to the exact token). Against true uncached prefill
+(`chunked_nocache`, `0.0%` KV hit), `chunked` reused `57.8%` of prompt tokens (`59.5%`
+steady-state), delivering `1.99x` faster mean TTFT (`573.6` vs `1139.7 ms`) and `2.04x` faster
+GPU prompt eval (`531.0` vs `1084.1 ms`). Against `sliding`, `chunked` sent more total tokens
+(`58251` vs `44843`) yet prefilled fewer uncached tokens (`24555` vs `30099`) with `57.8%` vs
+`32.9%` KV hit and `1.16x` faster mean TTFT. Against `rolling`, mean TTFT was nearly tied
+(`573.6` vs `574.0 ms`), but keeping frozen `L2` blocks cached cut P95 tail TTFT from `1132.4`
+to `807.6 ms`.
 
 - Commit 28 ContextBuilder report: [eval/reports/context.md](../eval/reports/context.md)
 - Commit 29 short-term memory ablation: [eval/reports/memory_short.md](../eval/reports/memory_short.md)

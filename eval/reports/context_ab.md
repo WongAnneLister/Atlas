@@ -52,6 +52,23 @@ L3 history leaves it unchanged; that cost shows up in the cache hit ratio.
 - `chunked` cost `1374.9` effective input units/conv; priced at the full input rate (the `chunked_nocache` counterfactual) the same kind of run cost `5764.0`.
 - `chunked` had the lowest effective input units/conv across all four arms.
 
-## 5. KV-level view (self-hosted vLLM)
+## 5. KV-level view (self-hosted GPU)
 
-- Status: skipped: no NVIDIA GPU detected on this host (`make bench-kv` skips cleanly without GPU).
+Measured by `make bench-kv` on a real self-hosted GPU using Atlas's `ContextBuilder` and `compact_history` with per-arm `L1_session` isolation (zero cross-arm bleed).
+
+- Hardware: `NVIDIA GeForce RTX 5070 Ti, 16303 MiB, Driver 576.88`
+- Backend / Model: `llama.cpp` (`qwen3-30b-a3b`, fingerprint `b12843-918fe468d`)
+- Benchmark Git SHA: `613cda2e73372d4e01f371a50aa2a7933d44826b` (dirty: False)
+- Benchmark date (UTC): 2026-11-30
+- Workload: 3 conversations x 20 turns (60 turns/arm), `history_budget=600`, `sliding_window_turns=3`, `chunk_turns=6`, `max_tokens=16`
+
+| Arm | Prompt tok | Cached KV tok | KV hit ratio | Steady hit (T>=2) | `/metrics` KV hit | TTFT P50 / P95 (ms) | TTFT mean (ms) | GPU prompt eval mean (ms) | TTFT speedup vs no-cache |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `sliding` | 44843 | 14744 | 32.9% | 33.1% | 32.9% | 607.0 / 1111.5 | 664.4 | 608.2 | 1.72x |
+| `rolling` | 55048 | 30515 | 55.4% | 56.9% | 55.4% | 466.6 / 1132.4 | 574.0 | 534.5 | 1.99x |
+| `chunked` | 58251 | 33696 | 57.8% | 59.5% | 57.8% | 545.1 / 807.6 | 573.6 | 531.0 | 1.99x |
+| `chunked_nocache` | 58251 | 0 | 0.0% | 0.0% | 0.0% | 1096.9 / 1708.0 | 1139.7 | 1084.1 | 1.00x |
+
+- Against true uncached prefill (`chunked_nocache`, `0.0%` KV hit), `chunked` reused `57.8%` of prompt tokens (`59.5%` steady-state), delivering `1.99x` faster mean TTFT (`2.01x` P50 TTFT) and `2.04x` faster GPU prompt eval.
+- Against `sliding` (`32.9%` KV hit, `44843` prompt tokens, `30099` uncached, `664.4 ms` mean TTFT), `chunked` sent `58251` tokens (preserving frozen `L2` blocks) yet prefilled `24555` uncached tokens with `57.8%` KV hit and `573.6 ms` mean TTFT (`1.16x`).
+- Against `rolling` (`55.4%` KV hit, `574.0 ms` mean / `1132.4 ms` P95 TTFT), `chunked` kept frozen `L2` blocks cached across compactions (`57.8%` KV hit, `573.6 ms` mean / `807.6 ms` P95 TTFT).

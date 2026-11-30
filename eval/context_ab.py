@@ -283,20 +283,31 @@ def _render_kv_section(kv_note: str, kv_result: dict[str, Any] | None) -> list[s
         )
     if chunked and sliding:
         sl_sp = chunked.get("ttft_speedup_vs_sliding") or 0.0
+        sl_uncached = sliding.get(
+            "total_uncached_tokens",
+            sliding["total_prompt_tokens"] - sliding["total_cached_tokens"],
+        )
+        ch_uncached = chunked.get(
+            "total_uncached_tokens",
+            chunked["total_prompt_tokens"] - chunked["total_cached_tokens"],
+        )
         lines.append(
             f"- Against `sliding` (`{sliding['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
-            f"`{sliding['total_prompt_tokens']}` prompt tokens, "
+            f"`{sliding['total_prompt_tokens']}` prompt tokens, `{sl_uncached}` uncached, "
             f"`{sliding['ttft_mean_ms']:.1f} ms` mean TTFT), `chunked` sent "
-            f"`{chunked['total_prompt_tokens']}` tokens (preserving frozen `L2` blocks), "
-            f"with `{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit and "
+            f"`{chunked['total_prompt_tokens']}` tokens (preserving frozen `L2` blocks) yet "
+            f"prefilled `{ch_uncached}` uncached tokens with "
+            f"`{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit and "
             f"`{chunked['ttft_mean_ms']:.1f} ms` mean TTFT (`{sl_sp:.2f}x`)."
         )
     if chunked and rolling:
         lines.append(
             f"- Against `rolling` (`{rolling['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
-            f"`{rolling['ttft_mean_ms']:.1f} ms` mean TTFT), `chunked` kept frozen `L2` blocks "
-            f"cached across compactions (`{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
-            f"`{chunked['ttft_mean_ms']:.1f} ms` mean TTFT)."
+            f"`{rolling['ttft_mean_ms']:.1f} ms` mean / `{rolling['ttft_p95_ms']:.1f} ms` P95 "
+            f"TTFT), `chunked` kept frozen `L2` blocks cached across compactions "
+            f"(`{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
+            f"`{chunked['ttft_mean_ms']:.1f} ms` mean / `{chunked['ttft_p95_ms']:.1f} ms` P95 "
+            f"TTFT)."
         )
     lines.append("")
     return lines
