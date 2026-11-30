@@ -202,6 +202,106 @@ def _save_cost_chart(results: dict[str, dict[str, Any]], path: Path) -> bool:
     return True
 
 
+def _render_kv_section(kv_note: str, kv_result: dict[str, Any] | None) -> list[str]:
+    if not kv_result or kv_result.get("status") != "completed":
+        return [
+            "",
+            "## 5. KV-level view (self-hosted vLLM)",
+            "",
+            f"- Status: {kv_note}",
+            "",
+        ]
+
+    wl = kv_result.get("workload") or {}
+    arms: dict[str, dict[str, Any]] = kv_result.get("arms") or {}
+    fp = kv_result.get("system_fingerprint")
+    fp_suffix = f", fingerprint `{fp}`" if fp else ""
+    convs = wl.get("conversations")
+    turns = wl.get("turns_per_conv")
+    workload_desc = (
+        f"{convs} conversations x {turns} turns ({int(convs) * int(turns)} turns/arm), "
+        f"`history_budget={wl.get('history_budget')}`, "
+        f"`sliding_window_turns={wl.get('sliding_window_turns')}`, "
+        f"`chunk_turns={wl.get('chunk_turns')}`, `max_tokens={wl.get('max_tokens')}`"
+        if convs and turns
+        else f"replayed from `{wl.get('source', 'prompts.jsonl')}`"
+    )
+    lines = [
+        "",
+        "## 5. KV-level view (self-hosted GPU)",
+        "",
+        "Measured by `make bench-kv` on a real self-hosted GPU using Atlas's `ContextBuilder` "
+        "and `compact_history` with per-arm `L1_session` isolation (zero cross-arm bleed).",
+        "",
+        f"- Hardware: `{kv_result.get('gpu', 'unknown')}`",
+        f"- Backend / Model: `{kv_result.get('backend', 'unknown')}` "
+        f"(`{kv_result.get('model', 'unknown')}`{fp_suffix})",
+        f"- Benchmark Git SHA: `{kv_result.get('git_sha', 'unknown')}` "
+        f"(dirty: {kv_result.get('dirty', False)})",
+        f"- Benchmark date (UTC): {str(kv_result.get('date', ''))[:10]}",
+        f"- Workload: {workload_desc}",
+        "",
+        "| Arm | Prompt tok | Cached KV tok | KV hit ratio | Steady hit (T>=2) | "
+        "`/metrics` KV hit | TTFT P50 / P95 (ms) | TTFT mean (ms) | "
+        "GPU prompt eval mean (ms) | TTFT speedup vs no-cache |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for arm, data in arms.items():
+        m_delta = data.get("metrics_delta") or {}
+        m_hit = (
+            f"{m_delta['kv_cache_hit_ratio'] * 100:.1f}%"
+            if "kv_cache_hit_ratio" in m_delta
+            else "n/a"
+        )
+        pe = data.get("prompt_eval_mean_ms")
+        pe_str = f"{pe:.1f}" if isinstance(pe, (int, float)) else "n/a"
+        sp = data.get("ttft_speedup_vs_nocache")
+        sp_str = f"{sp:.2f}x" if isinstance(sp, (int, float)) else "n/a"
+        lines.append(
+            f"| `{arm}` | {data['total_prompt_tokens']} | {data['total_cached_tokens']} | "
+            f"{data['kv_cache_hit_ratio'] * 100:.1f}% | "
+            f"{data['steady_state_hit_ratio'] * 100:.1f}% | {m_hit} | "
+            f"{data['ttft_p50_ms']:.1f} / {data['ttft_p95_ms']:.1f} | "
+            f"{data['ttft_mean_ms']:.1f} | {pe_str} | {sp_str} |"
+        )
+
+    chunked = arms.get("chunked")
+    nocache = arms.get("chunked_nocache")
+    sliding = arms.get("sliding")
+    rolling = arms.get("rolling")
+    if chunked and nocache:
+        lines.append("")
+        ttft_sp = chunked.get("ttft_speedup_vs_nocache") or 0.0
+        p50_sp = chunked.get("ttft_p50_speedup_vs_nocache") or 0.0
+        pe_sp = chunked.get("prompt_speedup_vs_nocache")
+        pe_note = f" and `{pe_sp:.2f}x` faster GPU prompt eval" if pe_sp else ""
+        lines.append(
+            f"- Against true uncached prefill (`chunked_nocache`, `0.0%` KV hit), `chunked` "
+            f"reused `{chunked['kv_cache_hit_ratio'] * 100:.1f}%` of prompt tokens "
+            f"(`{chunked['steady_state_hit_ratio'] * 100:.1f}%` steady-state), delivering "
+            f"`{ttft_sp:.2f}x` faster mean TTFT (`{p50_sp:.2f}x` P50 TTFT){pe_note}."
+        )
+    if chunked and sliding:
+        sl_sp = chunked.get("ttft_speedup_vs_sliding") or 0.0
+        lines.append(
+            f"- Against `sliding` (`{sliding['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
+            f"`{sliding['total_prompt_tokens']}` prompt tokens, "
+            f"`{sliding['ttft_mean_ms']:.1f} ms` mean TTFT), `chunked` sent "
+            f"`{chunked['total_prompt_tokens']}` tokens (preserving frozen `L2` blocks), "
+            f"with `{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit and "
+            f"`{chunked['ttft_mean_ms']:.1f} ms` mean TTFT (`{sl_sp:.2f}x`)."
+        )
+    if chunked and rolling:
+        lines.append(
+            f"- Against `rolling` (`{rolling['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
+            f"`{rolling['ttft_mean_ms']:.1f} ms` mean TTFT), `chunked` kept frozen `L2` blocks "
+            f"cached across compactions (`{chunked['kv_cache_hit_ratio'] * 100:.1f}%` KV hit, "
+            f"`{chunked['ttft_mean_ms']:.1f} ms` mean TTFT)."
+        )
+    lines.append("")
+    return lines
+
+
 def render_ab_report(
     settings: Settings,
     results: dict[str, dict[str, Any]],
@@ -215,6 +315,7 @@ def render_ab_report(
     kv_note: str,
     provenance: dict[str, Any],
     rendered_from: str | None = None,
+    kv_result: dict[str, Any] | None = None,
 ) -> str:
     models = provenance.get("models", {})
     fast_name, main_name = models.get("fast"), models.get("main")
@@ -338,11 +439,7 @@ def render_ab_report(
                 if losses
                 else "- `chunked` had the lowest effective input units/conv across all four arms."
             ),
-            "",
-            "## 5. KV-level view (self-hosted vLLM)",
-            "",
-            f"- Status: {kv_note}",
-            "",
+            *_render_kv_section(kv_note, kv_result),
         ]
     )
     return "\n".join(lines)
@@ -405,9 +502,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--from-run", type=Path, help="re-render the report from a saved run (no model calls)"
     )
+    parser.add_argument(
+        "--kv-result",
+        type=Path,
+        default=None,
+        help="optional JSON output from `make bench-kv` to render real GPU KV metrics in Section 5",
+    )
     args = parser.parse_args(argv)
     if args.from_run:
-        return rerender(args.from_run, args.report, args.chart)
+        return rerender(args.from_run, args.report, args.chart, kv_result_path=args.kv_result)
 
     base = get_settings().model_copy(deep=True)
     base.api.rate_limit.per_customer = 10000
@@ -500,6 +603,11 @@ def main(argv: list[str] | None = None) -> int:
         if shutil.which("nvidia-smi") is None
         else "GPU available; run `make bench-kv` against vLLM."
     )
+    kv_result = (
+        json.loads(args.kv_result.read_text(encoding="utf-8"))
+        if args.kv_result and args.kv_result.exists()
+        else None
+    )
     write_text(
         args.report,
         render_ab_report(
@@ -513,12 +621,19 @@ def main(argv: list[str] | None = None) -> int:
             chart_saved=chart_saved,
             kv_note=kv_note,
             provenance=provenance,
+            kv_result=kv_result,
         ),
     )
     return 0
 
 
-def rerender(run_dir: Path, report: Path, chart: Path) -> int:
+def rerender(
+    run_dir: Path,
+    report: Path,
+    chart: Path,
+    *,
+    kv_result_path: Path | None = None,
+) -> int:
     """Render the report again from a saved run, keeping that run's provenance."""
     provenance = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     metrics = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
@@ -542,6 +657,11 @@ def rerender(run_dir: Path, report: Path, chart: Path) -> int:
         if shutil.which("nvidia-smi") is None
         else "GPU available; run `make bench-kv` against vLLM."
     )
+    kv_result = (
+        json.loads(kv_result_path.read_text(encoding="utf-8"))
+        if kv_result_path and kv_result_path.exists()
+        else None
+    )
     write_text(
         report,
         render_ab_report(
@@ -553,6 +673,7 @@ def rerender(run_dir: Path, report: Path, chart: Path) -> int:
             kv_note=kv_note,
             provenance=provenance,
             rendered_from=run_dir.name,
+            kv_result=kv_result,
             **counts,
         ),
     )

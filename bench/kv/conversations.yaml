@@ -1,0 +1,359 @@
+- conv_id: conv-01
+  profile_body: 'Membership tier: Atlas Plus (verified since 2024-03)
+
+    Preferred style: Concise English policy replies with numbered citations
+
+    Known devices: Philips BHD308/10, Philips HD928X, Philips TAH4205
+
+    Past resolution note: Prefers instant store credit for small replacements; always check order
+    ID and coupon proration before creating a refund request.'
+  pinned_facts:
+    order_id: ORD-000012
+    total_usd: '529.87'
+    coupon: SAVE15
+  evidence:
+  - chunk_id: pol-ret-001
+    doc_id: returns
+    section_id: returns.standard
+    title: Standard 30-Day Return Window
+    heading_path: Returns & Refunds > Standard 30-Day Return Window
+    text: Standard return window is 30 calendar days from carrier-confirmed delivery. Items must
+      include original packaging, serial label, and accessories. Opened kitchen appliances used with
+      food cannot be returned for change of mind unless defective. Partial refunds on promo orders
+      are prorated.
+    score: 0.9
+  - chunk_id: pol-ship-002
+    doc_id: shipping
+    section_id: shipping.claims
+    title: Missing Parcels and International Duties
+    heading_path: Shipping & Delivery > Missing Parcels and International Duties
+    text: Domestic defective returns receive a prepaid carrier label; change-of-mind returns deduct
+      6.99 USD. Missing deliveries above 250 USD require a non-receipt affidavit within 7 days. International
+      buyers pay customs duties unless DDP is selected at checkout.
+    score: 0.9
+  turns:
+  - user: Hi, I placed order ORD-000012 last week for two Philips BHD308/10 hair dryers and one HD928X
+      air fryer. Can you check the shipment status and expected delivery date?
+    assistant: Order ORD-000012 (placed 2026-11-06, total 529.87 USD) is shipped via Mock Carrier
+      under tracking MOCK-000012. It departed on 2026-11-09 with an estimated delivery of 2026-11-12.
+  - user: Thanks! If one of the Philips BHD308/10 units arrives damaged or stops heating after a
+      week, how many days do I have to open a return or replacement claim?
+    assistant: Under our standard return policy, you have 30 calendar days from carrier-confirmed
+      delivery to open a return or replacement claim for damaged or defective appliances, with the
+      serial label and accessories included [1].
+  - user: Does the Philips BHD308/10 also carry a separate manufacturer warranty after those 30 days,
+      and does it cover accidental cord cuts?
+    assistant: Philips personal care appliances carry a 2-year limited manufacturer warranty covering
+      electrical and motor faults under normal household use [1]. Accidental damage, liquid immersion,
+      and cut cords are excluded [2].
+  - user: Got it. What about the Philips HD928X air fryer in order ORD-000012 — if I already opened
+      the box and cooked once, can I still return it for change of mind?
+    assistant: Opened kitchen appliances that have been used with food are ineligible for change-of-mind
+      returns for hygiene reasons, unless the appliance is defective or materially different from
+      its listing [1].
+  - user: Okay, I will keep the HD928X sealed until I decide. I also have older order ORD-000004
+      from October for a Philips TAH4205 headphone set — was return shipping free on that?
+    assistant: For order ORD-000004, return postage is prepaid when an item is defective, damaged
+      in transit, or the wrong model was shipped [2]. Standard change-of-mind returns deduct a 6.99
+      USD label fee [2].
+  - user: I used promo code SAVE15 on order ORD-000012. If I return only one of the two BHD308/10
+      hair dryers, how is the partial refund calculated?
+    assistant: When an order uses a percentage coupon like SAVE15, partial refunds are prorated based
+      on the discounted item amount actually paid rather than the list price [1]. Promo codes are
+      not re-issued on partial returns [1].
+  - user: How long does it take for the refund to post back to my Visa card once Mock Carrier scans
+      the return drop-off?
+    assistant: Refunds are initiated within 2 business days after the returned item passes warehouse
+      inspection [1]. Card issuers typically post the credit within 5 to 7 business days after initiation
+      [1].
+  - user: Can I request store credit instead of waiting for a Visa refund so I can reorder a Philips
+      BHD340/10 dryer immediately?
+    assistant: Yes, you can choose instant store credit once the return carrier acceptance scan appears,
+      and apply that balance right away toward a Philips BHD340/10 [1].
+  - user: Does the Philips BHD340/10 support dual voltage 110V-240V for international travel, or
+      is it single voltage only?
+    assistant: The Philips BHD340/10 is built for single-voltage regional mains as marked on its
+      rating plate and does not support automatic dual-voltage switching [1]. Using unapproved converters
+      may void warranty coverage [2].
+  - user: Good thing I checked. Going back to ORD-000012 with Mock Carrier, can I reroute delivery
+      to my workplace address before it arrives?
+    assistant: Once Mock Carrier accepts a parcel under tracking MOCK-000012, address rerouting depends
+      on carrier eligibility and cannot be guaranteed automatically [2]. I can escalate an address-change
+      request to a human specialist.
+  - user: Hold off on rerouting; my neighbor can accept it. What if Mock Carrier marks ORD-000012
+      delivered but the box is missing from my porch?
+    assistant: If tracking shows delivered but the parcel is missing, wait 24 hours for early scans,
+      check with neighbors, and report the missing delivery within 7 days so our team can launch
+      a carrier trace [2].
+  - user: For a 529.87 USD missing-parcel trace, do I have to sign a non-receipt affidavit or attach
+      a police report?
+    assistant: For missing deliveries over 250 USD, our claims team requires a signed non-receipt
+      affidavit within 7 days and may ask for a local incident report before approving a replacement
+      or refund [2].
+  - user: Understood. My sister in Canada also wants to buy the HD928X air fryer. Do you ship internationally
+      and who pays customs duties?
+    assistant: International shipping is offered to select destinations shown at checkout [2]. Unless
+      Duties Paid (DDP) is selected during checkout, the recipient pays import duties and local taxes
+      [2].
+  - user: Does the 30-day return window apply to Canadian shipments as well, and do you provide prepaid
+      international return labels?
+    assistant: The 30-day return window applies from delivery for international orders too [1]. Prepaid
+      return labels cover domestic defective returns only; international return shipping is customer-paid
+      unless the unit arrived defective [2].
+  - user: What if I accidentally add a final-sale clearance accessory to an order — can I cancel
+      that final-sale line item before shipment?
+    assistant: Full or partial cancellation is allowed only while an order remains pending before
+      warehouse dispatch [1]. Once a final-sale clearance item ships, it cannot be returned unless
+      damaged or defective [1].
+  - user: If I paid partially with a gift card and partially with my Visa on ORD-000012, how does
+      a partial refund get split between them?
+    assistant: On split-tender orders, refunds return to the payment card first up to the card amount
+      charged, and any remaining refund balance goes back to the original gift card [1].
+  - user: Can you confirm the original tracking number, carrier, and order total we verified for
+      ORD-000012 at the start of this chat?
+    assistant: Order ORD-000012 totals 529.87 USD and ships via Mock Carrier under tracking number
+      MOCK-000012, with estimated delivery 2026-11-12.
+  - user: If I do submit a defective return for one BHD308/10 after it arrives, what photos or proof
+      should I attach in the return portal?
+    assistant: Attach clear photos of the unit, the model/serial plate showing BHD308/10, the outer
+      box if transit-damaged, and a short fault description so returns staff can approve your prepaid
+      label [1][2].
+  - user: Do I need to return both BHD308/10 units if only one is faulty, or can I keep the working
+      unit from the multi-quantity line?
+    assistant: You can open a partial return for quantity 1 of the BHD308/10 while keeping the working
+      unit; only the returned unit is refunded at its prorated SAVE15 price [1].
+  - user: 'Last check: if the replacement BHD308/10 is out of stock when my defective unit arrives
+      at the warehouse, do you issue a refund automatically?'
+    assistant: If a replacement SKU is out of stock upon warehouse inspection, we automatically issue
+      a full refund to your original payment method or store credit if selected [1].
+- conv_id: conv-02
+  profile_body: 'Membership tier: Standard Account (verified since 2025-01)
+
+    Preferred style: Direct answers with exact policy windows and amounts
+
+    Known devices: Philips Sonicare HX6810/50, Philips Airfryer HD9650
+
+    Past resolution note: Previously requested exchanges over refunds; requires explicit restocking
+    fee confirmation before closing.'
+  pinned_facts:
+    order_id: ORD-000019
+    total_usd: '318.40'
+    model: HX6810/50
+  evidence:
+  - chunk_id: pol-exch-003
+    doc_id: exchanges
+    section_id: exchanges.hygiene
+    title: Personal Care Returns and Exchanges
+    heading_path: Returns & Refunds > Personal Care and Hygiene Exclusions
+    text: Personal hygiene items such as electric toothbrushes and brush heads must remain factory-sealed
+      for change-of-mind returns. Defective personal care units are covered for 30-day replacement
+      or refund and 2-year manufacturer warranty. Exchanges ship once the return drop-off scan is
+      verified.
+    score: 0.9
+  - chunk_id: pol-fee-004
+    doc_id: refunds
+    section_id: refunds.restocking
+    title: Restocking Fees and Damaged Packaging
+    heading_path: Returns & Refunds > Restocking Fees and Missing Accessories
+    text: No restocking fee applies to unopened items or defective returns. Opened non-defective
+      electronics returned missing accessories or damaged retail packaging may incur up to a 15%
+      inspection fee deducted from the refund.
+    score: 0.9
+  turns:
+  - user: Hello, I ordered a Philips Sonicare HX6810/50 toothbrush and an HD9650 air fryer under
+      order ORD-000019 totaling 318.40 USD. Has it shipped yet?
+    assistant: Order ORD-000019 (total 318.40 USD) is currently packed for dispatch with Mock Carrier
+      under tracking MOCK-000019, scheduled to scan out within 24 hours.
+  - user: Before it ships, can I remove just the HD9650 air fryer from ORD-000019 and keep the HX6810/50
+      toothbrush?
+    assistant: Once an order reaches packed-for-dispatch status, individual line items cannot be
+      edited; you would need to cancel only if still pending or return the unwanted item after delivery
+      [1].
+  - user: Okay, if I refuse delivery of the whole parcel at my door, will you refund the 318.40 USD
+      automatically without a fee?
+    assistant: Refused deliveries are returned to our warehouse and refunded once received, minus
+      any applicable 6.99 USD return shipping fee for change-of-mind refusals [2].
+  - user: Better to accept it and return only the HD9650 unopened. Is there any restocking fee if
+      the HD9650 factory seal is intact?
+    assistant: No restocking fee applies to unopened items returned with intact factory packaging
+      within the 30-day window [2].
+  - user: What if I already opened the Philips Sonicare HX6810/50 box to inspect the color, without
+      using the brush head — can I still exchange it?
+    assistant: Electric toothbrushes are classified as personal hygiene items and must remain factory-sealed
+      for change-of-mind returns or color exchanges [1].
+  - user: What if the Sonicare HX6810/50 handle refuses to charge right out of the box after I open
+      it?
+    assistant: If the HX6810/50 is defective out of the box, it qualifies for a free 30-day defective
+      replacement or full refund with no hygiene exclusion and no restocking fee [1][2].
+  - user: When I choose an exchange for a defective HX6810/50, do you wait until the return reaches
+      the warehouse before sending the new one?
+    assistant: Replacement exchanges ship as soon as the return carrier drop-off scan is confirmed,
+      rather than waiting for full warehouse intake [1].
+  - user: What if I accidentally lost the travel charger cable when returning an opened non-defective
+      accessory — how much is deducted?
+    assistant: Opened non-defective electronics returned with missing accessories or damaged retail
+      packaging may incur up to a 15% inspection deduction from the refund [2].
+  - user: Does the 15% inspection deduction ever apply if the item arrived dead on arrival?
+    assistant: No, defective or dead-on-arrival returns never incur a restocking or inspection fee,
+      though you should still include all components you received [2].
+  - user: If I bought extra replacement brush heads on the same order ORD-000019, are sealed brush
+      head packs returnable separately?
+    assistant: Yes, factory-sealed replacement brush head packs are eligible for standard 30-day
+      returns [1]. Once the hygiene seal is broken, they cannot be returned unless defective [1].
+  - user: How long is the manufacturer warranty on the Sonicare HX6810/50 handle after the store's
+      30-day return period ends?
+    assistant: Defective personal care units like the HX6810/50 carry a 2-year limited manufacturer
+      warranty after the 30-day store return window [1].
+  - user: Does the 2-year manufacturer warranty cover normal battery capacity wear over 18 months?
+    assistant: Manufacturer warranty covers electrical or charging circuit defects under normal household
+      use [1]; gradual battery capacity aging depends on manufacturer diagnostic guidelines and can
+      be escalated if failing prematurely.
+  - user: Can I drop off my return parcel at any Mock Carrier locker, or do I need a staffed counter
+      receipt?
+    assistant: Any official Mock Carrier drop-off point that generates an acceptance scan qualifies
+      for return tracking and exchange dispatch [1]; keeping the counter or digital drop-off receipt
+      is strongly recommended.
+  - user: If I open a return request on day 29 after delivery, how many extra days do I have to actually
+      hand the box to Mock Carrier?
+    assistant: Once a return authorization is created within the 30-day window, the return label
+      must be scanned by the carrier within the authorization window stated on your label confirmation
+      [1].
+  - user: What happens if the replacement HX6810/50 arrives with the wrong plug adapter for my country?
+    assistant: If we ship an incorrect regional variant or wrong item, it is treated as a fulfillment
+      error and qualifies for a prepaid return label and full refund or corrected replacement [1][2].
+  - user: Suppose I keep the HD9650 air fryer and the price drops by 40 USD next week during a holiday
+      sale — do you offer price matching?
+    assistant: Standard return and exchange policies do not include automatic post-purchase price
+      adjustments unless a specific promotion states price-protection terms; I can hand off to a
+      human specialist if you want a policy review.
+  - user: Can I bundle a return from ORD-000019 with an older return from another order inside one
+      shipping box?
+    assistant: Each return authorization carries its own carrier barcode and warehouse RMA tracking,
+      so items from separate orders should be shipped in separate boxes using their assigned labels
+      [1].
+  - user: Can you remind me what order number, total amount, and toothbrush model we've been referencing
+      in this conversation?
+    assistant: We have been referencing order ORD-000019 totaling 318.40 USD, including the Philips
+      Sonicare HX6810/50 toothbrush and the HD9650 air fryer.
+  - user: If my exchange ships on drop-off scan and the carrier loses my returned box in transit,
+      am I charged twice?
+    assistant: Once your return parcel has a verified carrier acceptance scan, carrier transit loss
+      is handled through a carrier claim rather than charging you for the exchange [1].
+  - user: Thanks for clarifying all of that. Where will I see the exchange tracking number once Mock
+      Carrier scans my drop-off?
+    assistant: Your exchange shipment confirmation and tracking number are emailed automatically
+      and listed under order ORD-000019 as soon as the return drop-off scan triggers dispatch [1].
+- conv_id: conv-03
+  profile_body: 'Membership tier: Business Buyer (verified since 2023-09)
+
+    Preferred style: Structured operational answers for office procurement
+
+    Known devices: Philips Espresso EP3241/54, Philips Vacuum XC8049/01
+
+    Past resolution note: Needs VAT invoice verification and scheduled pickup details for bulky appliance
+    returns.'
+  pinned_facts:
+    order_id: ORD-000027
+    total_usd: '1149.00'
+    model: EP3241/54
+  evidence:
+  - chunk_id: pol-bulk-005
+    doc_id: orders
+    section_id: orders.bulky
+    title: Bulky Appliances, Freight Pickup and Invoices
+    heading_path: Orders & Billing > Bulky Appliances and Commercial Invoices
+    text: Appliances over 15 kg qualify for scheduled doorstep courier pickup on defective returns.
+      Itemized PDF invoices with tax breakdown are downloadable after shipment. Bank wire or corporate
+      card refunds settle within 5-10 business days after warehouse approval.
+    score: 0.9
+  - chunk_id: pol-prot-006
+    doc_id: warranty
+    section_id: warranty.extended
+    title: Extended Protection Plans and Transit Damage
+    heading_path: Warranty > Extended Protection and Damaged-on-Arrival Claims
+    text: Transit damage must be reported within 72 hours of delivery with photos of the outer carton
+      and serial plate. Optional extended protection plans can be cancelled for a full refund within
+      30 days if no claim has been filed.
+    score: 0.9
+  turns:
+  - user: Hi, our office placed order ORD-000027 for a Philips Espresso EP3241/54 and a Philips XC8049/01
+      cordless vacuum totaling 1149.00 USD. Can we download a VAT invoice now?
+    assistant: Itemized PDF invoices with full tax breakdown become available in your order portal
+      once order ORD-000027 transitions to shipped status [1].
+  - user: The EP3241/54 espresso machine box arrived today with a crushed corner. How quickly do
+      we have to report transit damage?
+    assistant: Transit damage must be reported within 72 hours of delivery, accompanied by photos
+      of the outer shipping carton and the machine's serial plate [2].
+  - user: Should we plug in the EP3241/54 to test if it brews, or leave it untouched until your claims
+      team reviews the carton photos?
+    assistant: If the outer carton shows heavy crush damage, photograph the box, packing foam, and
+      serial plate before powering the unit on so transit-damage documentation stays clear [2].
+  - user: Because the espresso machine weighs over 15 kg, do we have to haul it to a drop-off shop,
+      or can you arrange doorstep pickup?
+    assistant: Appliances weighing over 15 kg qualify for scheduled doorstep courier pickup on approved
+      defective or transit-damaged returns [1].
+  - user: Does doorstep courier pickup cost anything extra when the damage happened during delivery?
+    assistant: No, scheduled doorstep pickup is covered for defective and transit-damaged bulky appliances
+      once approved [1].
+  - user: We also added a 3-year extended protection plan to the EP3241/54. If we return the damaged
+      machine for a refund, is the protection plan refunded too?
+    assistant: Yes, optional extended protection plans can be cancelled for a full refund within
+      30 days as long as no claim has been filed under the plan [2].
+  - user: What if we instead take a replacement EP3241/54 — does the extended protection plan transfer
+      automatically or require re-registration?
+    assistant: Protection plans are tied to the covered order item; if you opt for an exchange instead
+      of a refund, confirm the replacement serial number with support so coverage stays aligned [2].
+  - user: Our accounting department paid ORD-000027 on a corporate purchasing card. How long does
+      a refund take to settle back to a corporate card?
+    assistant: Corporate card and bank refunds typically settle within 5 to 10 business days after
+      warehouse return approval [1].
+  - user: Will our portal automatically generate a credit memo PDF to match the original 1149.00
+      USD invoice if we refund only the EP3241/54?
+    assistant: After a partial refund is approved and settled, an updated itemized adjustment document
+      reflecting the refunded line item and tax is issued in the portal [1].
+  - user: 'Now about the second item on ORD-000027, the Philips XC8049/01 vacuum: it looks fine,
+      can we keep it while returning the espresso machine?'
+    assistant: Yes, you can keep the Philips XC8049/01 vacuum and submit a single-item transit-damage
+      return for the EP3241/54 [1][2].
+  - user: If we keep the XC8049/01 for office breakroom use, does commercial office use affect its
+      warranty coverage?
+    assistant: Standard household appliance warranties cover normal domestic use; commercial or high-volume
+      office usage can be restricted under manufacturer terms, so I can escalate for a written commercial-use
+      confirmation if needed.
+  - user: Good point. If our office decides to return the unopened XC8049/01 vacuum as well within
+      30 days, does it also get free courier pickup?
+    assistant: Scheduled doorstep courier pickup applies to defective bulky appliances over 15 kg
+      [1]; standard change-of-mind returns for lighter boxes use normal return drop-off.
+  - user: What if the courier misses our scheduled pickup window for the EP3241/54 — does that expire
+      our 72-hour transit-damage report?
+    assistant: No, the 72-hour requirement applies to filing the initial transit-damage report with
+      photos [2]; once reported in time, rescheduling a missed courier pickup does not void your
+      claim.
+  - user: Can our building reception desk hand the packed EP3241/54 to the courier on our behalf?
+    assistant: Yes, reception can release the sealed return parcel with the printed RMA label attached,
+      provided they obtain the courier pickup scan receipt [1].
+  - user: If we threw away the outer brown shipping carton already, can we pack the EP3241/54 in
+      a double-walled moving box for pickup?
+    assistant: Keep the damaged outer carton for inspection photos whenever possible [2]; if already
+      discarded, securely double-box the machine with its original internal inserts and include the
+      serial plate photo.
+  - user: Suppose the replacement EP3241/54 works fine for 45 days and then the milk frother pump
+      fails — would that go under the 30-day return window or the protection plan?
+    assistant: After 30 days from delivery, a mechanical fault falls under the manufacturer warranty
+      or your active extended protection plan rather than the 30-day store return window [2].
+  - user: Can we change the billing company name on the PDF invoice for ORD-000027 after shipment
+      if our subsidiary name changed?
+    assistant: Shipped invoices reflect the billing entity recorded at checkout [1]; formal invoice
+      re-issuance for a different legal entity requires a human billing specialist review.
+  - user: Before we file the claim, please confirm the order ID, total amount, and espresso model
+      number for ORD-000027.
+    assistant: Order ORD-000027 totals 1149.00 USD and includes the Philips Espresso EP3241/54 and
+      the Philips Vacuum XC8049/01.
+  - user: Once we upload the carton and serial plate photos within 72 hours, how do we know the pickup
+      date is confirmed?
+    assistant: Once our claims team reviews the photos, you will receive an email confirmation with
+      the approved RMA number and scheduled doorstep courier pickup window [1][2].
+  - user: Great, thank you — if we cancel the 3-year protection plan on day 14 with no claims filed,
+      is there any cancellation fee?
+    assistant: No cancellation fee applies; extended protection plans cancelled within 30 days with
+      no claims filed receive a full refund [2].
