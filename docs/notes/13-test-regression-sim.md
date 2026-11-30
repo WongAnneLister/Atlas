@@ -9,7 +9,7 @@ The end-to-end test only checks single questions. Real customers have multi-turn
 **Number**
 Task success is 57.78% over 90 chats. No chat ever touched another customer's data. Nine chats were rerun after a dependency error.
 
-Source: eval/reports/sim.md
+Source: eval/reports/archive/sim-6b19989.md
 
 **Trade-off**
 Three long chats still hit network errors, so that category is not readable. The run took three hours because each rerun waited a minute.
