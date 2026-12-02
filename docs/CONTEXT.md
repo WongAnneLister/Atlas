@@ -76,6 +76,19 @@ GPU prompt eval (`531.0` vs `1084.1 ms`). Against `sliding`, `chunked` sent more
 (`573.6` vs `574.0 ms`), but keeping frozen `L2` blocks cached cut P95 tail TTFT from `1132.4`
 to `807.6 ms`.
 
+We then tested two follow-up KV optimizations on the same RTX 5070 Ti (`eval/reports/context_ab.md`
+Section 5b):
+1. **Hoisting static session context to `L1_session` and shared rules to `L0_global` (shipped):**
+   moving a session-bound order snapshot (`session_context`) from `L4_turn` into `L1_session` and
+   keeping shared grounding rules in `L0_global` raised KV cache hit ratio from `47.6%` to `67.9%`
+   (`49.3%` to `70.2%` steady-state), cut uncached GPU prefill tokens by `16685` (`40162` to
+   `23477`), and sped up mean TTFT by `1.70x` (`906.0` to `532.3 ms`, P95 `1214.9` to `761.9 ms`).
+2. **Moving `answer` onto the shared `L0..L3` prefix (`legacy_layout: true -> false`, rejected):**
+   because `answer` already receives a standalone rewritten query and carries a ~380-token
+   `answer.md` prompt, putting it behind `L3_history` invalidated `answer.md` every turn. Overall
+   KV hit dropped from `65.6%` to `57.0%` (`answer` alone `71.1%` to `53.1%`) and mean TTFT slowed
+   from `463.4` to `677.9 ms`, so `answer.legacy_layout` remains `true`.
+
 - Commit 28 ContextBuilder report: [eval/reports/context.md](../eval/reports/context.md)
 - Commit 29 short-term memory ablation: [eval/reports/memory_short.md](../eval/reports/memory_short.md)
 - Commit 35 4-arm prefix-cache A/B report: [eval/reports/context_ab.md](../eval/reports/context_ab.md)

@@ -230,6 +230,17 @@ def _render_phase2_section(reports_dir: Path, link_prefix: str) -> list[str]:
             f"| {kv_ch[3]} ({kv_ch[9]} TTFT, P95 {kv_ch_p95} vs {kv_rol_p95} ms) "
             f"| {_link('context_ab.md', link_prefix)} |"
         )
+    if "### 5b. Prefix-sharing and L0/L1 hoisting optimizations (Before vs After)" in ctx_ab.text:
+        opt_sec = "5b. Prefix-sharing and L0/L1 hoisting optimizations (Before vs After)"
+        opt_b = ctx_ab.row("`item2_l4_heavy`", section=opt_sec)
+        opt_a = ctx_ab.row("`item2_l0_l1_hoisted`", section=opt_sec)
+        opt_sp = float(opt_b[8]) / float(opt_a[8])
+        saved_tok = int(opt_b[4]) - int(opt_a[4])
+        kv_gpu_rows.append(
+            "| Context / Cache (GPU opt) | Hoist static `session_context` to `L1` & rules to `L0` "
+            f"| {opt_b[5]} -> {opt_a[5]} KV hit ({opt_sp:.2f}x TTFT, -{saved_tok} uncached tok) "
+            f"| {_link('context_ab.md', link_prefix)} |"
+        )
     mem_recall_off = mem_long.row("Cross-session fact use (recall)")[1].split(" (")[0]
     mem_recall_on = mem_long.row("Cross-session fact use (recall)")[2]
     mem_leaks = mem_long.row("Cross-customer leak rate (canaries)")[2]

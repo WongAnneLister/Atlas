@@ -72,3 +72,20 @@ Measured by `make bench-kv` on a real self-hosted GPU using Atlas's `ContextBuil
 - Against true uncached prefill (`chunked_nocache`, `0.0%` KV hit), `chunked` reused `57.8%` of prompt tokens (`59.5%` steady-state), delivering `1.99x` faster mean TTFT (`2.01x` P50 TTFT) and `2.04x` faster GPU prompt eval.
 - Against `sliding` (`32.9%` KV hit, `44843` prompt tokens, `30099` uncached, `664.4 ms` mean TTFT), `chunked` sent `58251` tokens (preserving frozen `L2` blocks) yet prefilled `24555` uncached tokens with `57.8%` KV hit and `573.6 ms` mean TTFT (`1.16x`).
 - Against `rolling` (`55.4%` KV hit, `574.0 ms` mean / `1132.4 ms` P95 TTFT), `chunked` kept frozen `L2` blocks cached across compactions (`57.8%` KV hit, `573.6 ms` mean / `807.6 ms` P95 TTFT).
+
+### 5b. Prefix-sharing and L0/L1 hoisting optimizations (Before vs After)
+
+Measured by `make bench-kv BENCH_KV_ARGS='--mode optimizations ...'` on the same self-hosted GPU across 3 conversations x 20 turns.
+
+- Hardware / Model: `NVIDIA GeForce RTX 5070 Ti, 16303 MiB, Driver 576.88` · `llama.cpp` (`qwen3-30b-a3b`, fingerprint `b12843-918fe468d`)
+- Benchmark Git SHA: `81e0326b3adcd4870eb1ec23c81760c8d28384b3` (dirty: False), Date (UTC): 2026-12-02
+
+| Optimization arm | Calls | Prompt tok | Cached KV tok | Uncached tok | KV hit ratio | `/metrics` KV hit | TTFT P50 / P95 (ms) | TTFT mean (ms) | GPU prompt eval mean (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `item1_answer_legacy` | 120 | 96505 | 63322 | 33183 | 65.6% | 65.6% | 424.1 / 617.3 | 463.4 | 415.6 |
+| `item1_answer_prefix` | 120 | 136362 | 77763 | 58599 | 57.0% | 57.0% | 729.7 / 1120.0 | 677.9 | 638.0 |
+| `item2_l4_heavy` | 60 | 76651 | 36489 | 40162 | 47.6% | 47.6% | 838.0 / 1214.9 | 906.0 | 858.4 |
+| `item2_l0_l1_hoisted` | 60 | 73051 | 49574 | 23477 | 67.9% | 67.9% | 428.3 / 761.9 | 532.3 | 505.3 |
+
+- **Item 1 (`answer.legacy_layout: true -> false`, `rewrite -> answer` turns):** overall KV hit `65.6%` -> `57.0%` (`answer` node alone: `71.1%` -> `53.1%` KV hit), uncached tokens delta `-25416`, mean TTFT `463.4` -> `677.9 ms` (`0.68x`). **Rejected (`answer.legacy_layout` stays `true`)**: pushing the ~380-token `answer.md` prompt behind growing `L3_history` invalidated its cacheability.
+- **Item 2 (hoist static `session_context` to `L1_session` & shared rules to `L0_global`):** KV hit `47.6%` -> `67.9%` (steady-state `49.3%` -> `70.2%`), uncached tokens saved `16685` (`40162` -> `23477`), mean TTFT `906.0` -> `532.3 ms` (`1.70x`, GPU prompt eval `1.70x`).
