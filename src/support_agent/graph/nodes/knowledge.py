@@ -303,6 +303,7 @@ class KnowledgePath:
                 user_text=data,
                 history=state.messages[state.history_start_index : -1],
                 customer_profile=state.customer_profile,
+                session_context=state.session_context,
                 compacted_blocks=[b.text for b in state.compacted_blocks],
                 pinned_facts=(
                     state.pinned_facts.render_dict() or None

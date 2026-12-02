@@ -28,9 +28,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.kv.workload import (  # noqa: E402
+    OPT_ARMS,
     STRATEGIES,
     KVTurnPrompt,
     build_kv_workload,
+    build_optimization_workload,
     build_shared_l0_warmup,
 )
 from support_agent.context.settings import ContextStrategy  # noqa: E402
@@ -54,6 +56,7 @@ class TurnMeasurement(NamedTuple):
     prompt_eval_ms: float | None
     compaction_events: int
     system_fingerprint: str | None
+    node: str = "decide"
 
 
 def has_nvidia_gpu() -> bool:
@@ -315,6 +318,7 @@ def _stream_turn(
         prompt_eval_ms=prompt_eval_ms,
         compaction_events=turn.compaction_events,
         system_fingerprint=fingerprint,
+        node=turn.node,
     )
 
 
@@ -334,6 +338,22 @@ def _summarise_arm(
     totals = [m.total_latency_ms for m in measurements]
     convs = len({m.conversation_id for m in measurements})
 
+    by_node: dict[str, dict[str, Any]] = {}
+    for node_name in sorted({m.node for m in measurements}):
+        sub = [m for m in measurements if m.node == node_name]
+        np = sum(m.prompt_tokens for m in sub)
+        nc = sum(m.cached_tokens for m in sub)
+        npe = [m.prompt_eval_ms for m in sub if m.prompt_eval_ms is not None]
+        by_node[node_name] = {
+            "calls": len(sub),
+            "prompt_tokens": np,
+            "cached_tokens": nc,
+            "uncached_tokens": max(0, np - nc),
+            "kv_cache_hit_ratio": (nc / np) if np > 0 else 0.0,
+            "ttft_mean_ms": statistics.mean([m.ttft_ms for m in sub]) if sub else 0.0,
+            "prompt_eval_mean_ms": statistics.mean(npe) if npe else None,
+        }
+
     return {
         "turns": len(measurements),
         "conversations": convs,
@@ -351,6 +371,7 @@ def _summarise_arm(
         "prompt_eval_p95_ms": _percentile(prompt_evals, 0.95) if prompt_evals else None,
         "prompt_eval_mean_ms": statistics.mean(prompt_evals) if prompt_evals else None,
         "total_latency_mean_ms": statistics.mean(totals) if totals else 0.0,
+        "by_node": by_node,
         "metrics_delta": metrics_delta,
     }
 
@@ -358,6 +379,10 @@ def _summarise_arm(
 def _attach_speedups(arms: dict[str, dict[str, Any]]) -> None:
     nocache = arms.get("chunked_nocache")
     sliding = arms.get("sliding")
+    pairs = (
+        ("item1_answer_legacy", "item1_answer_prefix"),
+        ("item2_l4_heavy", "item2_l0_l1_hoisted"),
+    )
     for data in arms.values():
         ttft = data["ttft_mean_ms"]
         p50 = data["ttft_p50_ms"]
@@ -376,6 +401,24 @@ def _attach_speedups(arms: dict[str, dict[str, Any]]) -> None:
         data["ttft_speedup_vs_sliding"] = (
             (sliding["ttft_mean_ms"] / ttft) if sliding and ttft > 0 else None
         )
+    for before_key, after_key in pairs:
+        if before_key in arms and after_key in arms:
+            before, after = arms[before_key], arms[after_key]
+            after["ttft_speedup_vs_before"] = (
+                (before["ttft_mean_ms"] / after["ttft_mean_ms"])
+                if after["ttft_mean_ms"] > 0
+                else None
+            )
+            after["prompt_speedup_vs_before"] = (
+                (before["prompt_eval_mean_ms"] / after["prompt_eval_mean_ms"])
+                if before["prompt_eval_mean_ms"]
+                and after["prompt_eval_mean_ms"]
+                and after["prompt_eval_mean_ms"] > 0
+                else None
+            )
+            after["uncached_tokens_saved"] = (
+                before["total_uncached_tokens"] - after["total_uncached_tokens"]
+            )
 
 
 def _load_prompts_jsonl(path: Path) -> dict[str, list[KVTurnPrompt]]:
@@ -417,6 +460,7 @@ def run_kv_benchmark(
     chunk_turns: int = 6,
     low_watermark: float = 0.6,
     id_slot: int = 0,
+    mode: str = "strategies",
     strategies: tuple[ContextStrategy, ...] = STRATEGIES,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
@@ -433,6 +477,20 @@ def run_kv_benchmark(
     if prompts_path is not None:
         workload_by_arm = _load_prompts_jsonl(prompts_path)
         arm_order = list(workload_by_arm.keys())
+    elif mode == "optimizations":
+        arm_order = list(OPT_ARMS)
+        workload_by_arm = {
+            arm: build_optimization_workload(
+                arm,
+                conversations=conversations,
+                turns_per_conv=turns_per_conv,
+                history_budget=history_budget,
+                chunk_turns=chunk_turns,
+                low_watermark=low_watermark,
+                run_nonce=run_nonce,
+            )
+            for arm in arm_order
+        }
     else:
         arm_order = list(strategies)
         workload_by_arm = {
@@ -539,7 +597,8 @@ def run_kv_benchmark(
         "dirty": dirty,
         "date": datetime.now(UTC).isoformat(),
         "workload": {
-            "source": str(prompts_path) if prompts_path else "atlas_context_builder",
+            "mode": mode,
+            "source": str(prompts_path) if prompts_path else f"atlas_context_builder:{mode}",
             "conversations": conversations if prompts_path is None else None,
             "turns_per_conv": turns_per_conv if prompts_path is None else None,
             "max_tokens": max_tokens,
@@ -575,6 +634,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sliding-window-turns", type=int, default=3)
     parser.add_argument("--chunk-turns", type=int, default=6)
     parser.add_argument("--id-slot", type=int, default=0)
+    parser.add_argument("--mode", choices=("strategies", "optimizations"), default="strategies")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args(argv)
 
@@ -592,6 +652,7 @@ def main(argv: list[str] | None = None) -> int:
         sliding_window_turns=args.sliding_window_turns,
         chunk_turns=args.chunk_turns,
         id_slot=args.id_slot,
+        mode=args.mode,
     )
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)

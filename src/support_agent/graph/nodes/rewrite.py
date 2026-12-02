@@ -181,6 +181,7 @@ def make_rewrite_node(
                     user_text=original,
                     history=state.messages[history_start:-1],
                     customer_profile=customer_profile,
+                    session_context=state.session_context,
                     compacted_blocks=[b.text for b in blocks],
                     pinned_facts=facts.render_dict() or None if st_cfg.enabled else None,
                     extra_l4_messages=format_turn_memory_messages(turn_memory_hints),

@@ -313,6 +313,95 @@ def _render_kv_section(kv_note: str, kv_result: dict[str, Any] | None) -> list[s
     return lines
 
 
+def _render_kv_opt_section(kv_opt_result: dict[str, Any] | None) -> list[str]:
+    if not kv_opt_result or kv_opt_result.get("status") != "completed":
+        return []
+    arms: dict[str, dict[str, Any]] = kv_opt_result.get("arms") or {}
+    if not arms:
+        return []
+    fp = kv_opt_result.get("system_fingerprint")
+    fp_suffix = f", fingerprint `{fp}`" if fp else ""
+    lines = [
+        "### 5b. Prefix-sharing and L0/L1 hoisting optimizations (Before vs After)",
+        "",
+        "Measured by `make bench-kv BENCH_KV_ARGS='--mode optimizations ...'` on the same "
+        "self-hosted GPU across 3 conversations x 20 turns.",
+        "",
+        f"- Hardware / Model: `{kv_opt_result.get('gpu', 'unknown')}` · "
+        f"`{kv_opt_result.get('backend', 'unknown')}` (`{kv_opt_result.get('model', 'unknown')}`"
+        f"{fp_suffix})",
+        f"- Benchmark Git SHA: `{kv_opt_result.get('git_sha', 'unknown')}` "
+        f"(dirty: {kv_opt_result.get('dirty', False)}), "
+        f"Date (UTC): {str(kv_opt_result.get('date', ''))[:10]}",
+        "",
+        "| Optimization arm | Calls | Prompt tok | Cached KV tok | Uncached tok | "
+        "KV hit ratio | `/metrics` KV hit | TTFT P50 / P95 (ms) | TTFT mean (ms) | "
+        "GPU prompt eval mean (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for arm, data in arms.items():
+        m_delta = data.get("metrics_delta") or {}
+        m_hit = (
+            f"{m_delta['kv_cache_hit_ratio'] * 100:.1f}%"
+            if "kv_cache_hit_ratio" in m_delta
+            else "n/a"
+        )
+        pe = data.get("prompt_eval_mean_ms")
+        pe_str = f"{pe:.1f}" if isinstance(pe, (int, float)) else "n/a"
+        uncached = data.get(
+            "total_uncached_tokens",
+            data["total_prompt_tokens"] - data["total_cached_tokens"],
+        )
+        lines.append(
+            f"| `{arm}` | {data['turns']} | {data['total_prompt_tokens']} | "
+            f"{data['total_cached_tokens']} | {uncached} | "
+            f"{data['kv_cache_hit_ratio'] * 100:.1f}% | {m_hit} | "
+            f"{data['ttft_p50_ms']:.1f} / {data['ttft_p95_ms']:.1f} | "
+            f"{data['ttft_mean_ms']:.1f} | {pe_str} |"
+        )
+    lines.append("")
+
+    i1_b = arms.get("item1_answer_legacy")
+    i1_a = arms.get("item1_answer_prefix")
+    if i1_b and i1_a:
+        ans_b = (i1_b.get("by_node") or {}).get("answer")
+        ans_a = (i1_a.get("by_node") or {}).get("answer")
+        ans_note = (
+            f" (`answer` node alone: `{ans_b['kv_cache_hit_ratio'] * 100:.1f}%` -> "
+            f"`{ans_a['kv_cache_hit_ratio'] * 100:.1f}%` KV hit)"
+            if ans_b and ans_a
+            else ""
+        )
+        saved = i1_a.get("uncached_tokens_saved", 0)
+        sp = i1_a.get("ttft_speedup_vs_before") or 0.0
+        lines.append(
+            f"- **Item 1 (`answer.legacy_layout: true -> false`, `rewrite -> answer` turns):** "
+            f"overall KV hit `{i1_b['kv_cache_hit_ratio'] * 100:.1f}%` -> "
+            f"`{i1_a['kv_cache_hit_ratio'] * 100:.1f}%`{ans_note}, uncached tokens delta "
+            f"`{saved:+d}`, mean TTFT `{i1_b['ttft_mean_ms']:.1f}` -> "
+            f"`{i1_a['ttft_mean_ms']:.1f} ms` (`{sp:.2f}x`)."
+        )
+    i2_b = arms.get("item2_l4_heavy")
+    i2_a = arms.get("item2_l0_l1_hoisted")
+    if i2_b and i2_a:
+        saved = i2_a.get("uncached_tokens_saved", 0)
+        sp = i2_a.get("ttft_speedup_vs_before") or 0.0
+        pe_sp = i2_a.get("prompt_speedup_vs_before")
+        pe_note = f", GPU prompt eval `{pe_sp:.2f}x`" if pe_sp else ""
+        lines.append(
+            f"- **Item 2 (hoist static `session_context` to `L1_session` & shared rules to "
+            f"`L0_global`):** KV hit `{i2_b['kv_cache_hit_ratio'] * 100:.1f}%` -> "
+            f"`{i2_a['kv_cache_hit_ratio'] * 100:.1f}%` (steady-state "
+            f"`{i2_b['steady_state_hit_ratio'] * 100:.1f}%` -> "
+            f"`{i2_a['steady_state_hit_ratio'] * 100:.1f}%`), uncached tokens saved "
+            f"`{saved}` (`{i2_b['total_uncached_tokens']}` -> `{i2_a['total_uncached_tokens']}`), "
+            f"mean TTFT `{i2_b['ttft_mean_ms']:.1f}` -> `{i2_a['ttft_mean_ms']:.1f} ms` "
+            f"(`{sp:.2f}x`{pe_note})."
+        )
+    lines.append("")
+    return lines
+
+
 def render_ab_report(
     settings: Settings,
     results: dict[str, dict[str, Any]],
@@ -327,6 +416,7 @@ def render_ab_report(
     provenance: dict[str, Any],
     rendered_from: str | None = None,
     kv_result: dict[str, Any] | None = None,
+    kv_opt_result: dict[str, Any] | None = None,
 ) -> str:
     models = provenance.get("models", {})
     fast_name, main_name = models.get("fast"), models.get("main")
@@ -451,6 +541,7 @@ def render_ab_report(
                 else "- `chunked` had the lowest effective input units/conv across all four arms."
             ),
             *_render_kv_section(kv_note, kv_result),
+            *_render_kv_opt_section(kv_opt_result),
         ]
     )
     return "\n".join(lines)
@@ -519,9 +610,21 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="optional JSON output from `make bench-kv` to render real GPU KV metrics in Section 5",
     )
+    parser.add_argument(
+        "--kv-opt-result",
+        type=Path,
+        default=None,
+        help="optional JSON output from `make bench-kv --mode optimizations` for Section 5b",
+    )
     args = parser.parse_args(argv)
     if args.from_run:
-        return rerender(args.from_run, args.report, args.chart, kv_result_path=args.kv_result)
+        return rerender(
+            args.from_run,
+            args.report,
+            args.chart,
+            kv_result_path=args.kv_result,
+            kv_opt_result_path=args.kv_opt_result,
+        )
 
     base = get_settings().model_copy(deep=True)
     base.api.rate_limit.per_customer = 10000
@@ -619,6 +722,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.kv_result and args.kv_result.exists()
         else None
     )
+    kv_opt_result = (
+        json.loads(args.kv_opt_result.read_text(encoding="utf-8"))
+        if args.kv_opt_result and args.kv_opt_result.exists()
+        else None
+    )
     write_text(
         args.report,
         render_ab_report(
@@ -633,6 +741,7 @@ def main(argv: list[str] | None = None) -> int:
             kv_note=kv_note,
             provenance=provenance,
             kv_result=kv_result,
+            kv_opt_result=kv_opt_result,
         ),
     )
     return 0
@@ -644,6 +753,7 @@ def rerender(
     chart: Path,
     *,
     kv_result_path: Path | None = None,
+    kv_opt_result_path: Path | None = None,
 ) -> int:
     """Render the report again from a saved run, keeping that run's provenance."""
     provenance = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
@@ -673,6 +783,11 @@ def rerender(
         if kv_result_path and kv_result_path.exists()
         else None
     )
+    kv_opt_result = (
+        json.loads(kv_opt_result_path.read_text(encoding="utf-8"))
+        if kv_opt_result_path and kv_opt_result_path.exists()
+        else None
+    )
     write_text(
         report,
         render_ab_report(
@@ -685,6 +800,7 @@ def rerender(
             provenance=provenance,
             rendered_from=run_dir.name,
             kv_result=kv_result,
+            kv_opt_result=kv_opt_result,
             **counts,
         ),
     )

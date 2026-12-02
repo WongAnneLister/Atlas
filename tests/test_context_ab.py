@@ -486,3 +486,108 @@ def test_rerender_includes_real_gpu_kv_table(tmp_path: Path) -> None:
     assert "NVIDIA GeForce RTX 5070 Ti" in text
     assert "68.0%" in text
     assert "2.86x" in text
+
+
+def test_kv_optimization_benchmark_before_after_pairs(tmp_path: Path) -> None:
+    import json
+
+    import httpx
+    from bench.kv.run_kv_bench import run_kv_benchmark
+    from eval.context_ab import _render_kv_opt_section
+
+    state: dict[str, Any] = {
+        "slot_tokens": [],
+        "processed": 0.0,
+        "cached": 0.0,
+        "prompt_s": 0.0,
+        "predicted": 0.0,
+    }
+
+    def _tokenise(messages: list[dict[str, str]]) -> list[str]:
+        tokens: list[str] = []
+        for m in messages:
+            tokens.append(f"<{m['role']}>")
+            tokens.extend(m["content"].split())
+        return tokens
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/metrics":
+            body = (
+                f"llamacpp:prompt_tokens_total {state['processed']:.0f}\n"
+                f"llamacpp:prompt_tokens_cached_total {state['cached']:.0f}\n"
+                f"llamacpp:prompt_seconds_total {state['prompt_s']:.3f}\n"
+                f"llamacpp:tokens_predicted_total {state['predicted']:.0f}\n"
+            )
+            return httpx.Response(200, text=body)
+
+        payload = json.loads(request.content.decode("utf-8"))
+        tokens = _tokenise(payload["messages"])
+        prev = state["slot_tokens"]
+        common = 0
+        for a, b in zip(prev, tokens, strict=False):
+            if a == b:
+                common += 1
+            else:
+                break
+        state["slot_tokens"] = tokens
+        prompt_n = max(1, len(tokens) - common)
+        prompt_ms = prompt_n * 0.5
+        state["processed"] += prompt_n
+        state["cached"] += common
+        state["prompt_s"] += prompt_ms / 1000.0
+        state["predicted"] += 4
+
+        if not payload.get("stream"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+        chunks = [
+            {
+                "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": None}],
+                "system_fingerprint": "b12843-opt",
+            },
+            {
+                "choices": [],
+                "system_fingerprint": "b12843-opt",
+                "usage": {
+                    "prompt_tokens": len(tokens),
+                    "completion_tokens": 4,
+                    "prompt_tokens_details": {"cached_tokens": common},
+                },
+                "timings": {"cache_n": common, "prompt_n": prompt_n, "prompt_ms": prompt_ms},
+            },
+        ]
+        sse = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+        return httpx.Response(200, text=sse, headers={"content-type": "text/event-stream"})
+
+    result = run_kv_benchmark(
+        base_url="http://mock-gpu:8080",
+        model="qwen3-30b-a3b",
+        gpu_name="Mock RTX 5070 Ti",
+        conversations=1,
+        turns_per_conv=8,
+        max_tokens=8,
+        mode="optimizations",
+        transport=httpx.MockTransport(handler),
+    )
+    assert result["status"] == "completed"
+    arms = result["arms"]
+    # Item 1: prefix-stable answer node beats legacy answer layout on KV hit ratio.
+    assert (
+        arms["item1_answer_prefix"]["kv_cache_hit_ratio"]
+        > arms["item1_answer_legacy"]["kv_cache_hit_ratio"]
+    )
+    assert (
+        arms["item1_answer_prefix"]["by_node"]["answer"]["kv_cache_hit_ratio"]
+        > arms["item1_answer_legacy"]["by_node"]["answer"]["kv_cache_hit_ratio"]
+    )
+    # Item 2: hoisting static session_context to L1 + shared rules to L0 cuts uncached tokens.
+    assert (
+        arms["item2_l0_l1_hoisted"]["kv_cache_hit_ratio"]
+        > arms["item2_l4_heavy"]["kv_cache_hit_ratio"]
+    )
+    assert arms["item2_l0_l1_hoisted"]["uncached_tokens_saved"] > 0
+
+    rendered = "\n".join(_render_kv_opt_section(result))
+    assert "### 5b. Prefix-sharing and L0/L1 hoisting optimizations" in rendered
+    assert "item1_answer_prefix" in rendered
+    assert "item2_l0_l1_hoisted" in rendered

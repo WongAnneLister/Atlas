@@ -259,14 +259,13 @@ class RefundPath:
                 user_text=f"Order facts:\n{order_facts}\n\nSources:\n{sources}",
                 history=state.messages[state.history_start_index : -1],
                 customer_profile=state.customer_profile,
+                session_context=state.session_context,
                 compacted_blocks=[b.text for b in state.compacted_blocks],
                 pinned_facts=(
                     state.pinned_facts.render_dict() or None
                     if self.deps.settings.memory.short_term.enabled
                     else None
                 ),
-                order_context=data,
-                order_context_never_trim=True,
                 current_date=self.deps.settings.orders.today,
                 extra_l4_messages=format_turn_memory_messages(state.turn_memory_hints),
             )

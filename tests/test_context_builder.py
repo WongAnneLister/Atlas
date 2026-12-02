@@ -296,3 +296,49 @@ def test_every_graph_model_call_uses_context_builder() -> None:
                 f"{path.relative_to(REPO_ROOT)} calls ReliableModels without ContextBuilder"
             )
     assert checked >= 10
+
+
+def test_session_context_hoists_static_order_into_l1_session_deterministically() -> None:
+    from support_agent.cache.eligibility import answer_cache_lookup_eligibility
+    from support_agent.cache.settings import CacheSettings
+    from support_agent.graph.intents import Intent, Path
+    from support_agent.graph.state import ConversationState
+
+    builder = ContextBuilder(ContextSettings(), llm_provider="deepseek")
+    snap_a = {"order_id": "ORD-000012", "total": "529.87", "items": [{"model": "HD928X"}]}
+    snap_b = {"items": [{"model": "HD928X"}], "total": "529.87", "order_id": "ORD-000012"}
+
+    b1 = builder.build(
+        "decide",
+        task_prompt="Task A",
+        user_text="Turn 1?",
+        customer_profile="VIP",
+        session_context=snap_a,
+        current_date=date(2026, 12, 1),
+    )
+    b2 = builder.build(
+        "decide",
+        task_prompt="Task B",
+        user_text="Turn 2?",
+        customer_profile="VIP",
+        session_context=snap_b,
+        current_date=date(2026, 12, 2),
+    )
+    assert b1.breakdown.by_section["session_context"] > 0
+    assert b1.breakdown.by_layer["L1_session"] > b1.breakdown.by_section["customer_profile"]
+    # Key-order invariant and immune to L4 changes.
+    assert b1.stable_hash == b2.stable_hash
+    assert b1.prefix_hash == b2.prefix_hash
+    assert "session_context" not in [d.section for d in b1.breakdown.dropped]
+
+    # Shared answer cache must bypass whenever customer session_context is present.
+    state = ConversationState(
+        path=Path.KNOWLEDGE,
+        intent=Intent.POLICY_QUESTION,
+        rewritten_query="What is the return policy?",
+        messages=[HumanMessage(content="What is the return policy?")],
+        session_context=snap_a,
+    )
+    eligible, reason = answer_cache_lookup_eligibility(state, CacheSettings(enabled=True))
+    assert not eligible
+    assert reason == "order_context_present"

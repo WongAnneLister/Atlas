@@ -83,6 +83,7 @@ def answer_cache_lookup_eligibility(
         return False, "guardrail_flagged"
     if (
         state.order_context is not None
+        or state.session_context is not None
         or state.refund_order_id is not None
         or state.refund_candidates
         or state.refund_request is not None

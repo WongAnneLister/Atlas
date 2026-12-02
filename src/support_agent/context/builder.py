@@ -138,6 +138,7 @@ class ContextBuilder:
         user_text: str = "",
         history: Sequence[BaseMessage] = (),
         customer_profile: str | None = None,
+        session_context: dict[str, Any] | None = None,
         compacted_blocks: Sequence[str] = (),
         evidence: Sequence[RetrievedChunk] = (),
         good_evidence_count: int = 0,
@@ -192,13 +193,22 @@ class ContextBuilder:
             )
         )
 
-        # --- L1_session (once per conversation; populated in Commit 30) ---
+        # --- L1_session (once per conversation; frozen profile + session-bound context) ---
+        l1_tokens = 0
         if customer_profile and customer_profile.strip():
             l1_msg = SystemMessage(content=f"Customer profile:\n{customer_profile.strip()}")
-            l1_tokens = self.counter.count_message(l1_msg)
+            t = self.counter.count_message(l1_msg)
             messages.append(l1_msg)
+            by_section["customer_profile"] = t
+            l1_tokens += t
+        if session_context:
+            sc_msg = SystemMessage(content=f"Session context:\n{canonical_json(session_context)}")
+            t = self.counter.count_message(sc_msg)
+            messages.append(sc_msg)
+            by_section["session_context"] = t
+            l1_tokens += t
+        if l1_tokens:
             by_layer["L1_session"] += l1_tokens
-            by_section["customer_profile"] = l1_tokens
             breakpoints.append(
                 Breakpoint(
                     layer="L1_session",
