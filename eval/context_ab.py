@@ -374,12 +374,18 @@ def _render_kv_opt_section(kv_opt_result: dict[str, Any] | None) -> list[str]:
         )
         saved = i1_a.get("uncached_tokens_saved", 0)
         sp = i1_a.get("ttft_speedup_vs_before") or 0.0
+        verdict = (
+            " **Rejected (`answer.legacy_layout` stays `true`)**: pushing the ~380-token "
+            "`answer.md` prompt behind growing `L3_history` invalidated its cacheability."
+            if saved < 0
+            else ""
+        )
         lines.append(
             f"- **Item 1 (`answer.legacy_layout: true -> false`, `rewrite -> answer` turns):** "
             f"overall KV hit `{i1_b['kv_cache_hit_ratio'] * 100:.1f}%` -> "
             f"`{i1_a['kv_cache_hit_ratio'] * 100:.1f}%`{ans_note}, uncached tokens delta "
             f"`{saved:+d}`, mean TTFT `{i1_b['ttft_mean_ms']:.1f}` -> "
-            f"`{i1_a['ttft_mean_ms']:.1f} ms` (`{sp:.2f}x`)."
+            f"`{i1_a['ttft_mean_ms']:.1f} ms` (`{sp:.2f}x`).{verdict}"
         )
     i2_b = arms.get("item2_l4_heavy")
     i2_a = arms.get("item2_l0_l1_hoisted")

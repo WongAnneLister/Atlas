@@ -40,8 +40,8 @@ def _manual(chunk_id: str = "manual") -> RetrievedChunk:
 def _settings() -> Settings:
     settings = Settings()
     settings.grounding.enabled = False
-    # The shipped layout: builder on, answer node shares the prefix-stable L0..L3 layout.
-    assert settings.context.enabled and not settings.context.profile_for("answer").legacy_layout
+    # The shipped layout: builder on, answer keeps its stateless cached prefix (legacy_layout).
+    assert settings.context.enabled and settings.context.profile_for("answer").legacy_layout
     return settings
 
 
@@ -123,9 +123,6 @@ def test_a_single_source_over_budget_hands_off_without_calling_the_model() -> No
 
 def test_the_switch_restores_the_old_over_budget_call() -> None:
     settings = _settings()
-    settings.context.profiles["answer"] = settings.context.profiles["answer"].model_copy(
-        update={"legacy_layout": True}
-    )
     settings.knowledge.fit_answer_budget = False
     main = PromptRecordingFake(responses=["unused"], payload={"parts": [part(question=QUESTION)]})
     with GraphDeps(settings, main_model=main) as deps:
@@ -133,7 +130,7 @@ def test_the_switch_restores_the_old_over_budget_call() -> None:
     assert "Table of contents" in str(main.messages[-1].content)
 
 
-def test_shipped_answer_shares_l0_l3_prefix_with_rewrite() -> None:
+def test_prefix_stable_nodes_share_l0_l3_and_session_context_with_rewrite() -> None:
     settings = _settings()
     builder = GraphDeps(settings).context_builder()
     history = [HumanMessage(content="Where is ORD-000012?")]
@@ -147,17 +144,17 @@ def test_shipped_answer_shares_l0_l3_prefix_with_rewrite() -> None:
         customer_profile=profile,
         session_context=session_ctx,
     )
-    ans = builder.build(
-        "answer",
-        task_prompt="Answer from sources.",
-        user_text="Question:\nCan I return it?\n\nSources:\n[1] 30 days.",
+    dec = builder.build(
+        "decide",
+        task_prompt="Decide refund.",
+        user_text="Order facts and sources.",
         history=history,
         customer_profile=profile,
         session_context=session_ctx,
     )
-    assert ans.l0_hash == rw.l0_hash
-    assert ans.stable_hash == rw.stable_hash
-    assert ans.prefix_hash == rw.prefix_hash
+    assert dec.l0_hash == rw.l0_hash
+    assert dec.stable_hash == rw.stable_hash
+    assert dec.prefix_hash == rw.prefix_hash
 
 
 def test_exposure_bound_flags_only_items_whose_sources_exceed_the_budget() -> None:
