@@ -45,6 +45,27 @@ Customer-visible facts (`order_id`, `model_number`, `date`, `amount`, self-corre
 tracked in `PinnedFacts` and rendered deterministically in `L4_turn`, so updating or
 superseding a fact never invalidates the cached prefix.
 
+## Between-turn async compaction (opt-in)
+
+When `memory.short_term.async_compaction: true`, compaction moves off the live user turn's
+critical path via `AsyncCompactionCoordinator` (`src/support_agent/memory/short_term/async_compaction.py`):
+
+1. **Snapshot & pre-check (after SSE `done` + lease release):** reads checkpoint state, skips
+   if `interrupts` is non-empty, `human_mode` is active, or active `L3_history` is still within
+   `history_budget`.
+2. **Lock-free summarisation:** runs `compact_history` without holding `ConversationLocks`, so
+   fast follow-up messages on the same conversation never hit HTTP `409`.
+3. **Short-lock optimistic CAS commit:** tries a non-blocking acquire on `ConversationLocks`
+   (skipping cleanly if a user turn is active), re-reads the checkpoint, verifies
+   `history_start_index`, existing block IDs, non-interrupted/non-human state, and exact message
+   identity over the compacted slice, and atomically writes only `compacted_blocks` and
+   `history_start_index` via `graph.update_state` (preserving any newly appended turns).
+4. **Hard-ceiling inline fallback & bounds:** `rewrite` skips inline compaction below
+   `history_budget * async_compaction_inline_fallback_multiplier` (default `1.5`), falling back
+   inline only past the hard ceiling. Concurrent background jobs are deduplicated per
+   `thread_id`, capped globally by `async_compaction_max_in_flight`, drained before lifespan
+   shutdown, and tracked by `atlas_async_compaction_total{outcome=...}`.
+
 ## Provider cache adapter
 
 `ContextBuilder` emits abstract breakpoints after `L0`, `L1`, `L2`, and `L3`.

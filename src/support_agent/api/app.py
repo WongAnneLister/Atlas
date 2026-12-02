@@ -70,6 +70,7 @@ from support_agent.handoff.store import HandoffNotFoundError, HandoffQueueStore,
 from support_agent.infra.redis import RedisStore
 from support_agent.llm import resolve_model
 from support_agent.memory.long_term.models import PublicMemoryItem
+from support_agent.memory.short_term.async_compaction import AsyncCompactionCoordinator
 from support_agent.observability import tracing
 from support_agent.observability.metrics import AtlasMetrics
 from support_agent.observability.online_store import ReviewStatus, SampledReviewRecord
@@ -93,12 +94,14 @@ class TurnResponse(EventSourceResponse):
         release: Callable[[], Awaitable[None]],
         renew: Callable[[], Awaitable[bool]],
         renew_interval_s: float,
+        on_released: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(body)
         self.event_body = body
         self.release = release
         self.renew = renew
         self.renew_interval_s = renew_interval_s
+        self.on_released = on_released
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
@@ -124,6 +127,8 @@ class TurnResponse(EventSourceResponse):
                     await self.event_body.aclose()
                 finally:
                     await self.release()
+                if self.on_released is not None:
+                    self.on_released()
 
 
 def create_app(deps: ApiDeps) -> FastAPI:
@@ -139,6 +144,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
     spend_cap = DailySpendCap(spend_cap_usd)
     system_error = load_templates("handoff_messages.yaml")[HandoffReason.SYSTEM_ERROR]
     locks: ConversationLocks
+    async_compactor: AsyncCompactionCoordinator
     orders: GuardedOrders
     customer_cache: CustomerAllowlistCache
     graph: Graph
@@ -147,7 +153,7 @@ def create_app(deps: ApiDeps) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        nonlocal graph, checks, locks, orders, customer_cache, rate_limits
+        nonlocal graph, checks, locks, async_compactor, orders, customer_cache, rate_limits
         try:
             graph = await to_thread.run_sync(build_graph, deps.graph_deps)
             if deps.warmup:
@@ -175,6 +181,15 @@ def create_app(deps: ApiDeps) -> FastAPI:
                     cfg.rate_limit, store, shared=deps.settings.redis.backend == "redis"
                 )
                 locks = ConversationLocks(store, deps.settings.reliability.locks.conversation_ttl_s)
+                async_compactor = AsyncCompactionCoordinator(
+                    graph=graph,
+                    locks=locks,
+                    settings=deps.settings,
+                    models=deps.graph_deps.models,
+                    builder=deps.graph_deps.models.context_builder(),
+                    observer=metrics.async_compaction,
+                )
+                app.state.async_compactor = async_compactor
                 orders = GuardedOrders(
                     lambda: deps.order_service, deps.graph_deps.dependency_guards
                 )
@@ -185,7 +200,10 @@ def create_app(deps: ApiDeps) -> FastAPI:
                 checks = deps.readiness or build_readiness(
                     deps.settings, deps.order_service, deps.milvus_check, resources, store
                 )
-                yield
+                try:
+                    yield
+                finally:
+                    await async_compactor.close()
         finally:
             if tracing.tracing_configured(deps.settings.tracing):
                 await to_thread.run_sync(tracing.flush)
@@ -387,8 +405,13 @@ def create_app(deps: ApiDeps) -> FastAPI:
             "metadata": {"trace_id": trace_id},
         }
 
+        turn_completed = False
+        turn_errored = False
+
         async def body(error: Exception | None = None) -> AsyncGenerator[JSONServerSentEvent, None]:
+            nonlocal turn_completed, turn_errored
             if error is not None:
+                turn_errored = True
                 http.state.atlas_metric_outcome = "error"
                 for event in failure_events(
                     error, request.conversation_id, system_error, trace_id=trace_id, metrics=metrics
@@ -418,7 +441,10 @@ def create_app(deps: ApiDeps) -> FastAPI:
             async with aclosing(turn):
                 async for event in turn:
                     if event.name == "error":
+                        turn_errored = True
                         http.state.atlas_metric_outcome = "error"
+                    if event.name == "done":
+                        turn_completed = True
                     if (
                         event.name == "done"
                         and isinstance(event.data, dict)
@@ -427,9 +453,17 @@ def create_app(deps: ApiDeps) -> FastAPI:
                         spend_cap.record(float(cost_usd))
                     yield _encode(event)
 
+        def on_released() -> None:
+            if turn_completed and not turn_errored and async_compactor.enabled:
+                async_compactor.schedule(thread_id)
+
         def response(error: Exception | None = None) -> TurnResponse:
             return TurnResponse(
-                body(error), release, renew, deps.settings.reliability.locks.renew_interval_s
+                body(error),
+                release,
+                renew,
+                deps.settings.reliability.locks.renew_interval_s,
+                on_released=on_released,
             )
 
         try:

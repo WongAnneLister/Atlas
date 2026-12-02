@@ -175,6 +175,28 @@ def _tokens_of_blocks(blocks: Sequence[SummaryBlock], counter: TokenCounter) -> 
     return sum(counter.count_text(b.text) + 6 for b in blocks)
 
 
+def needs_compaction(
+    all_history: Sequence[BaseMessage],
+    *,
+    active_history_start: int,
+    settings: ShortTermMemorySettings,
+    counter: TokenCounter | None = None,
+    budget_multiplier: float = 1.0,
+) -> bool:
+    """Return True when active history exceeds the effective budget and has >= 2 turns."""
+    if not settings.enabled or not settings.compaction_enabled:
+        return False
+    start = min(max(0, active_history_start), len(all_history))
+    active_msgs = list(all_history[start:])
+    if not active_msgs:
+        return False
+    tok_counter = counter or ApproxTokenCounter()
+    threshold = int(settings.history_budget * budget_multiplier)
+    if _tokens_of_messages(active_msgs, tok_counter) <= threshold:
+        return False
+    return len(group_into_turns(active_msgs)) >= 2
+
+
 def compact_history(
     all_history: Sequence[BaseMessage],
     *,

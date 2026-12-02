@@ -26,6 +26,9 @@ class ShortTermMemorySettings(BaseModel):
     low_watermark: float = Field(default=0.6, gt=0.0, lt=1.0)
     summariser_role: Literal["fast", "main"] = "fast"
     llm_fact_extraction: bool = False
+    async_compaction: bool = False
+    async_compaction_inline_fallback_multiplier: float = Field(default=1.5, ge=1.0)
+    async_compaction_max_in_flight: int = Field(default=4, ge=1)
 
 
 def _default_ttl_days() -> dict[MemoryKind, int]:

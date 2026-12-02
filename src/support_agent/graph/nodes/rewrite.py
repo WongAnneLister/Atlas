@@ -18,7 +18,7 @@ from support_agent.memory.long_term.reader import (
     lookup_turn_memories,
 )
 from support_agent.memory.long_term.store import CustomerMemoryStore
-from support_agent.memory.short_term.compaction import compact_history
+from support_agent.memory.short_term.compaction import compact_history, needs_compaction
 from support_agent.memory.short_term.facts import extract_facts_from_turn
 from support_agent.reliability.llm_calls import ReliableModels
 
@@ -158,20 +158,30 @@ def make_rewrite_node(
                     if settings.context.strategy == "rolling"
                     else st_cfg.model_copy(update={"strategy": "chunked"})
                 )
-                comp = compact_history(
-                    state.messages[:-1],
-                    active_history_start=history_start,
-                    existing_blocks=blocks,
-                    current_turn=turn_number,
-                    settings=effective_st,
-                    models=models,
-                    builder=models.context_builder(),
-                )
-                blocks = comp.blocks
-                history_start = comp.active_history_start
-                compaction_events = comp.compacted_chunks
-                second_level = comp.second_level_merges
-                summariser_calls = comp.summariser_calls
+                run_inline = True
+                if st_cfg.async_compaction:
+                    run_inline = needs_compaction(
+                        state.messages[:-1],
+                        active_history_start=history_start,
+                        settings=effective_st,
+                        counter=models.context_builder().counter,
+                        budget_multiplier=st_cfg.async_compaction_inline_fallback_multiplier,
+                    )
+                if run_inline:
+                    comp = compact_history(
+                        state.messages[:-1],
+                        active_history_start=history_start,
+                        existing_blocks=blocks,
+                        current_turn=turn_number,
+                        settings=effective_st,
+                        models=models,
+                        builder=models.context_builder(),
+                    )
+                    blocks = comp.blocks
+                    history_start = comp.active_history_start
+                    compaction_events = comp.compacted_chunks
+                    second_level = comp.second_level_merges
+                    summariser_calls = comp.summariser_calls
 
         if len(human_indices) > 1 or bool(customer_profile):
             try:

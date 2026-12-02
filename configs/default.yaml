@@ -466,6 +466,9 @@ memory:
     low_watermark: 0.6
     summariser_role: fast
     llm_fact_extraction: false
+    async_compaction: false
+    async_compaction_inline_fallback_multiplier: 1.5
+    async_compaction_max_in_flight: 4
   long_term:
     enabled: false
     allowed_kinds: [open_issue, preference, product_owned, past_resolution]

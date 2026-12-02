@@ -15,6 +15,7 @@ from support_agent.graph.intents import Path
 from support_agent.guardrails.input import InputFlag
 from support_agent.guardrails.output import OutputFlag
 from support_agent.llm import Role, resolve_model
+from support_agent.memory.short_term.async_compaction import ASYNC_COMPACTION_OUTCOMES
 from support_agent.reliability.circuit import CircuitRegistry
 from support_agent.reliability.llm_calls import CallSite
 
@@ -149,6 +150,12 @@ class AtlasMetrics:
             ("node",),
             registry=self.registry,
         )
+        self.async_compactions = Counter(
+            "atlas_async_compaction_total",
+            "Between-turn async compaction outcomes",
+            ("outcome",),
+            registry=self.registry,
+        )
 
     def request(self, path: str, outcome: str, seconds: float, trace_id: str) -> None:
         endpoint = ENDPOINTS.get(path, "static" if path.startswith("/static/") else "other")
@@ -193,6 +200,10 @@ class AtlasMetrics:
     def context_overflow(self, node: str) -> None:
         label = node if node in LLM_CALL_SITES else "other"
         self.context_overflows.labels(label).inc()
+
+    def async_compaction(self, outcome: str) -> None:
+        if outcome in ASYNC_COMPACTION_OUTCOMES:
+            self.async_compactions.labels(outcome).inc()
 
     def handoff(self, reason: HandoffReason) -> None:
         self.handoffs.labels(reason.value).inc()
