@@ -44,6 +44,7 @@ Full requirements: `docs/PRD.md`. Commit-by-commit plan: `docs/commits/00-INDEX.
 | Graph checkpoints | LangGraph Postgres checkpointer | 18 |
 | Metrics | Prometheus client (`/metrics`), OpenTelemetry-compatible names | 19 |
 | Load testing | Locust | 33 |
+| Agent interop | Official `mcp` Python SDK: a read-only MCP server (stdio) over the existing graph and OrderService | 36 |
 | Statistics | bootstrap CIs with numpy/scipy | 17 |
 
 ## 3. Repository layout
@@ -64,6 +65,7 @@ src/support_agent/
   reliability/              # (phase 2) timeouts, retries, fallback, circuit breaker, idempotency, locks
   handoff/                  # (phase 2) human handoff queue + agent console
   api/                      # FastAPI app, SSE endpoint, static/index.html
+  mcp_server/               # (phase 2) read-only MCP server; every knowledge answer still runs the full graph
   observability/            # Langfuse wiring, cost accounting, Prometheus metrics
 docs/notes/                 # one interview note per commit (AGENTS §9); TEMPLATE.md has the rules
 .claude/commands/           # /interview-note, /drill

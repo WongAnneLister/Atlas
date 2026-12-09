@@ -44,7 +44,8 @@ Success means:
 | Query decomposition for cross-doc questions | P1 |
 | Per-intent thresholds, partial answers | P1 |
 | Adversarial set (prompt injection, refund fraud) | P1 |
-| MCP tools, caching, multilingual | P2 (not doing) |
+| Read-only MCP server (Atlas as a tool for other agents) | P2 (commit 36) |
+| Multilingual | P2 (not doing) |
 
 ## Data
 | Dataset | Use | Note |

@@ -18,7 +18,7 @@ COMPOSE_PYTHON ?= $(RUN) python
         eval-docs eval-orders eval-orders-parity \
         eval-build eval-validate eval-review eval-review-import eval-set-report \
         index-plan index-build index-release index-rollback index-status index-adopt index-gc \
-        ingest ingest-chunks embedding-cache eval-ingest test-milvus eval-retrieval eval-intent eval-e2e sweep serve \
+        ingest ingest-chunks embedding-cache eval-ingest test-milvus eval-retrieval eval-intent eval-e2e sweep serve mcp eval-mcp \
         lint format typecheck test check notes-check notes minio-image-local search reranker-cache \
         eval-retrieval-index eval-failures eval-intent-build eval-intent-draft gate-analysis chat \
         eval-judge eval-judge-import eval-compare eval-routing eval-coverage eval-coverage-summary \
@@ -250,6 +250,12 @@ eval-smoke: eval-smoke-build
 
 chaos: $(if $(CHAOS_RUN),,eval-smoke-build)
 	$(RUN) python -m eval.chaos $(if $(CHAOS_RUN),--run-dir "$(CHAOS_RUN)") $(EVAL_CHAOS_ARGS)
+
+mcp:
+	$(RUN) python -m support_agent.mcp_server $(if $(CUSTOMER),--customer-id $(CUSTOMER))
+
+eval-mcp:
+	$(RUN) python -m eval.mcp_eval $(EVAL_MCP_ARGS)
 
 eval-gate:
 	$(UV) run python -m eval.gate check "$(RUN)" $(EVAL_GATE_ARGS)

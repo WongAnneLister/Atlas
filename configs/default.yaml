@@ -649,3 +649,14 @@ online_eval:
     tokens_per_turn_ratio: 0.25
     cost_per_conv_ratio: 0.25
     thumbs_down_delta: 0.10
+
+mcp:
+  server_name: atlas-support
+  customer_id_env: ATLAS_MCP_CUSTOMER_ID  # bound at start; never a tool argument
+  stop_before_nodes: [after_sales]  # the refund path can write; the MCP server is read-only
+  max_question_chars: 4000
+  thread_prefix: mcp
+  eval_call_timeout_s: 300  # one ask_support call in make eval-mcp
+  unsupported_reply: >-
+    Refunds, returns and exchanges are not available through this read-only connector.
+    Please use the Atlas chat page.

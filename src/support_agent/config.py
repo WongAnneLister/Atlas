@@ -37,6 +37,7 @@ from support_agent.graph.settings import (
 from support_agent.guardrails.settings import GuardrailSettings
 from support_agent.handoff.settings import HandoffSettings
 from support_agent.infra.settings import ReadinessSettings, RedisSettings
+from support_agent.mcp_server.settings import McpSettings
 from support_agent.memory.settings import LongTermMemorySettings, ShortTermMemorySettings
 from support_agent.observability.online_settings import OnlineEvalSettings
 from support_agent.reliability.settings import (
@@ -574,6 +575,7 @@ class Settings(BaseSettings):
     chaos: ChaosSettings
     handoff: HandoffSettings = Field(default_factory=HandoffSettings)
     online_eval: OnlineEvalSettings = Field(default_factory=OnlineEvalSettings)
+    mcp: McpSettings = Field(default_factory=McpSettings)
     database_url: SecretStr | None = Field(default=None, exclude=True)
     redis_url: SecretStr | None = Field(default=None, exclude=True)
 
