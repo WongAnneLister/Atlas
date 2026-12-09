@@ -12,9 +12,10 @@ Then the calling model could answer from weak evidence and skip my evidence gate
 So I only expose replies that already passed the gate, or a clear handoff.
 
 **Number**
-No number yet. I will measure it in the next eval commit with make eval-mcp.
-That run sends the smoke set through a real MCP session.
-The key check is that false accepts on no-answer questions stay at zero.
+I sent all 70 smoke questions through a real MCP session.
+No-answer false accepts stayed at 0 of 30. False rejects were 5 of 40.
+One reject came from my read-only stop, on a question about a replacement.
+Source: eval/reports/mcp.md
 
 **Trade-off**
 The graph stops before the refund path, so MCP cannot start refunds or returns.

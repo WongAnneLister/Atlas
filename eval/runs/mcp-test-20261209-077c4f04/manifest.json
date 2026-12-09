@@ -1,0 +1,31 @@
+{
+  "kind": "mcp",
+  "split": "test",
+  "git_sha": "077c4f046ea0b543ae0f3e08decce2463ee21642",
+  "config_hash": "876ba254b35efaa68f37c64b2341b9ed64c1cb34e5011f5783da30fb8d3aac41",
+  "models": {
+    "fast": "deepseek-flash",
+    "main": "deepseek-flash"
+  },
+  "datasets": {
+    "smoke": {
+      "version": "v1",
+      "sha256": "9ed7c618bd6e57767c81da67e106a90dee701ae576ab83102d1485a9bb051424"
+    }
+  },
+  "seed": null,
+  "dirty": true,
+  "started_at": "2026-12-09T02:15:45.984748Z",
+  "ended_at": "2026-12-09T03:00:24.295705Z",
+  "cost_usd": null,
+  "cost_note": "not metered through MCP; see make eval-smoke for per-call cost",
+  "command": [
+    "/Users/anne_lister/proj/Atlas/.venv/bin/python",
+    "-m",
+    "eval.mcp_eval"
+  ],
+  "source": {
+    "eval_file": "eval/sets/smoke.jsonl",
+    "limit": null
+  }
+}

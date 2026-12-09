@@ -1,0 +1,65 @@
+{
+  "metrics": {
+    "false_accept": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 30,
+      "count": 0,
+      "wilson_upper": 0.11351339317396873,
+      "rule_of_three_upper": 0.1
+    },
+    "false_reject": {
+      "interval": {
+        "point": 0.125,
+        "low": 0.025,
+        "high": 0.25
+      },
+      "n": 40,
+      "count": 5,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "latency_s": {
+      "interval": {
+        "point": 38.2125051619352,
+        "low": 34.39381264484204,
+        "high": 43.327547006306204
+      },
+      "n": 70,
+      "count": null,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "pass_rate": {
+      "interval": {
+        "point": 0.5,
+        "low": 0.38571428571428573,
+        "high": 0.6142857142857143
+      },
+      "n": 70,
+      "count": 35,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "tool_error": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 70,
+      "count": 0,
+      "wilson_upper": 0.0520230624102669,
+      "rule_of_three_upper": 0.04285714285714286
+    }
+  },
+  "statistics": {},
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 17,
+    "alpha": 0.05
+  }
+}
