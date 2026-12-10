@@ -297,12 +297,13 @@ REPLACEMENT = "I requested a replacement, when will I get it?"
 
 
 @pytest.mark.parametrize("defer", [False, True])
-def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, defer):
+def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, seeded, defer):
     """Commit 36b: a read-only caller answers the knowledge part; chat keeps the whole route."""
     question = f"{RETURNS} Also, {REPLACEMENT}"
     source = chunk()
     retriever = Retriever({RETURNS: [source]})
-    settings = Settings()
+    # A seeded temporary orders DB: the after-sales node must not read a developer's local file.
+    settings, service = seeded
     settings.grounding.enabled = False
     settings.planning.defer_after_sales_parts = defer
     result, calls = graph_result(
@@ -317,6 +318,7 @@ def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, defer):
         },
         retriever,
         answer=[supported(RETURNS, source)],
+        service=service,
     )
     if not defer:
         assert result["route_source"] == "whole"
@@ -341,10 +343,10 @@ def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, defer):
     assert question not in [text for site, text in calls if site == "classify"]
 
 
-def test_deferral_still_needs_a_knowledge_part(monkeypatch):
+def test_deferral_still_needs_a_knowledge_part(monkeypatch, seeded):
     other = "Please refund my broken kettle too."
     question = f"{REPLACEMENT} Also, {other}"
-    settings = Settings()
+    settings, service = seeded
     settings.planning.defer_after_sales_parts = True
     result, _ = graph_result(
         monkeypatch,
@@ -357,6 +359,8 @@ def test_deferral_still_needs_a_knowledge_part(monkeypatch):
             question: Intent.RETURN_EXCHANGE,
         },
         Retriever({}),
+        service=service,
     )
     assert result["route_source"] == "whole"
     assert result["path"] == Path.AFTER_SALES
+    assert result["__interrupt__"][0].value["type"] == "order_picker"
