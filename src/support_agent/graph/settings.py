@@ -20,6 +20,10 @@ class PlanningSettings(BaseModel):
     max_parts: int = Field(ge=2)
     min_question_marks: int = Field(ge=2)
     long_query_words: int = Field(gt=0)
+    # Off for chat: a mixed question with a refund or return part runs the after-sales flow.
+    # The read-only MCP server turns it on, so the knowledge parts still get answered and the
+    # after-sales part is listed as unsupported instead of dropping the whole question.
+    defer_after_sales_parts: bool = False
 
 
 class KnowledgeSettings(BaseModel):

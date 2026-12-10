@@ -45,11 +45,15 @@ def _item_metrics(answerable: bool, reply: dict[str, Any] | None, latency: float
     ok = reply is not None and accepted(
         reply["route"], reply["reply"], handoff=reply["status"] != "answered"
     )
+    # A partial reply carries a handoff, so `accepted` is False, but it still states cited facts.
+    partial = reply is not None and reply["status"] == "partial" and bool(reply["citations"])
     metrics: dict[str, Any] = {"pass_rate": ok, "tool_error": reply is None, "latency_s": latency}
     if answerable:
         metrics["false_reject"] = not ok
+        metrics["partial_or_full_answer"] = ok or partial
     else:
-        metrics["false_accept"] = ok
+        # Same rule as eval.metrics.noanswer_false_accept: any answered part is a false accept.
+        metrics["false_accept"] = ok or partial
     return metrics
 
 
@@ -97,7 +101,7 @@ def _report(path: Path, manifest: RunManifest, run_dir: Path, rows: list[RunItem
     for row in rows:
         statuses[row.payload["status"]] = statuses.get(row.payload["status"], 0) + 1
     lines = [
-        "# MCP server eval (commit 36)",
+        "# MCP server eval (commit 36, 36b)",
         "",
         "Each question went through a real MCP stdio session to `ask_support`.",
         "Acceptance uses `eval.metrics.accepted`, the same rule as `make eval-smoke`.",
@@ -113,7 +117,8 @@ def _report(path: Path, manifest: RunManifest, run_dir: Path, rows: list[RunItem
         "| Metric | Value [95% CI] |",
         "|---|---|",
     ]
-    for name in ("false_accept", "false_reject", "pass_rate", "tool_error"):
+    names = ("false_accept", "false_reject", "partial_or_full_answer", "pass_rate", "tool_error")
+    for name in names:
         if name in metrics.metrics:
             lines.append(f"| {name} | {format_summary(metrics.metrics[name])} |")
     if "latency_s" in metrics.metrics:

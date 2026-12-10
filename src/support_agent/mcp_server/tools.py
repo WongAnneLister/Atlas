@@ -22,6 +22,7 @@ from support_agent.mcp_server.models import (
     OrderList,
     OrderStatusReply,
     OrderSummary,
+    ReplyStatus,
     SupportReply,
     TrackingView,
 )
@@ -142,8 +143,13 @@ class AtlasTools:
                 route=route,
             )
         handoff = result.get("handoff")
+        status: ReplyStatus = "answered"
+        if result.get("answer_status") == "partial":
+            status = "partial"
+        elif handoff is not None:
+            status = "handoff"
         return SupportReply(
-            status="handoff" if handoff is not None else "answered",
+            status=status,
             reply=str(result.get("answer", "")),
             citations=_citations(result.get("citations", [])),
             handoff_reason=_reason(handoff) if handoff is not None else None,

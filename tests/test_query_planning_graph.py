@@ -291,3 +291,72 @@ def test_partial_answers_disabled_keep_whole_handoff(monkeypatch):
     assert result["handoff"].reason == "low_evidence"
     assert all(not part.answered for part in result["parts"])
     assert not any(site == "answer" for site, _ in calls)
+
+
+REPLACEMENT = "I requested a replacement, when will I get it?"
+
+
+@pytest.mark.parametrize("defer", [False, True])
+def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, defer):
+    """Commit 36b: a read-only caller answers the knowledge part; chat keeps the whole route."""
+    question = f"{RETURNS} Also, {REPLACEMENT}"
+    source = chunk()
+    retriever = Retriever({RETURNS: [source]})
+    settings = Settings()
+    settings.grounding.enabled = False
+    settings.planning.defer_after_sales_parts = defer
+    result, calls = graph_result(
+        monkeypatch,
+        settings,
+        question,
+        [RETURNS, REPLACEMENT],
+        {
+            RETURNS: Intent.POLICY_QUESTION,
+            REPLACEMENT: Intent.RETURN_EXCHANGE,
+            question: Intent.RETURN_EXCHANGE,
+        },
+        retriever,
+        answer=[supported(RETURNS, source)],
+    )
+    if not defer:
+        assert result["route_source"] == "whole"
+        assert result["path"] == Path.AFTER_SALES
+        # The after-sales node pauses for the order picker; no part was retrieved.
+        assert result["__interrupt__"][0].value["type"] == "order_picker"
+        assert "retrieve_part" not in result["trace"]
+        assert not retriever.calls
+        return
+    assert result["trace"] == [*MULTIPART_TRACE, "answer", "handoff", "output_guard"]
+    assert result["route_source"] == "parts"
+    assert result["path"] == Path.KNOWLEDGE
+    assert PATH_NODES[Path.AFTER_SALES] not in result["trace"]
+    assert result["answer_status"] == "partial"
+    assert result["citations"][0]["section_id"] == source.section_id
+    handoff = result["handoff"]
+    assert handoff.reason == "unsupported_part"
+    assert [part.text for part in handoff.parts] == [REPLACEMENT]
+    assert handoff.parts[0].failure_reason == "unsupported_part"
+    assert {text for text, _ in retriever.calls} == {RETURNS}
+    # The whole query is never classified once the parts route is taken.
+    assert question not in [text for site, text in calls if site == "classify"]
+
+
+def test_deferral_still_needs_a_knowledge_part(monkeypatch):
+    other = "Please refund my broken kettle too."
+    question = f"{REPLACEMENT} Also, {other}"
+    settings = Settings()
+    settings.planning.defer_after_sales_parts = True
+    result, _ = graph_result(
+        monkeypatch,
+        settings,
+        question,
+        [REPLACEMENT, other],
+        {
+            REPLACEMENT: Intent.RETURN_EXCHANGE,
+            other: Intent.REFUND_REQUEST,
+            question: Intent.RETURN_EXCHANGE,
+        },
+        Retriever({}),
+    )
+    assert result["route_source"] == "whole"
+    assert result["path"] == Path.AFTER_SALES

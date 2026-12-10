@@ -256,6 +256,7 @@ planning:
   max_parts: 3
   min_question_marks: 2
   long_query_words: 45
+  defer_after_sales_parts: false  # MCP read-only mode turns this on (docs/MCP.md)
 
 knowledge:
   partial_answers: true

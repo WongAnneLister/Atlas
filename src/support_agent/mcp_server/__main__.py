@@ -26,6 +26,8 @@ def read_only_settings(settings: Settings) -> Settings:
     copy.handoff.queue_enabled = False
     copy.handoff.human_mode_enabled = False
     copy.online_eval.enabled = False
+    # The after-sales node is never entered here, so answer the other parts of a mixed question.
+    copy.planning.defer_after_sales_parts = True
     # Each call uses a fresh thread that is deleted afterwards; nothing needs to persist.
     copy.graph.checkpoint_backend = "memory"
     return copy

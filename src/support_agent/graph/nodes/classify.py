@@ -84,7 +84,7 @@ class Classifier:
         if len(parts) > 1:
             outcomes = [self.classify(part.text) for part in parts]
             parts = [
-                self._classified_part(part, outcome)
+                self._classified_part(part, outcome, defer=self._defers(outcome))
                 for part, outcome in zip(parts, outcomes, strict=True)
             ]
             part_route = self._knowledge_route(outcomes)
@@ -105,12 +105,21 @@ class Classifier:
             "trace": [*state.trace, "classify"],
         }
 
+    def _defers(self, outcome: ClassificationOutcome) -> bool:
+        return (
+            self.settings.planning.defer_after_sales_parts
+            and not outcome.parse_failed
+            and INTENT_TO_PATH[outcome.intent] == Path.AFTER_SALES
+        )
+
     @staticmethod
-    def _classified_part(part: QueryPart, outcome: ClassificationOutcome) -> QueryPart:
+    def _classified_part(
+        part: QueryPart, outcome: ClassificationOutcome, *, defer: bool = False
+    ) -> QueryPart:
         reason = None
         if outcome.parse_failed:
             reason = "classification_failed"
-        elif outcome.intent == Intent.CHITCHAT_OTHER:
+        elif outcome.intent == Intent.CHITCHAT_OTHER or defer:
             reason = "unsupported_part"
         return part.model_copy(
             update={
@@ -120,11 +129,15 @@ class Classifier:
             }
         )
 
-    @staticmethod
-    def _knowledge_route(outcomes: list[ClassificationOutcome]) -> ClassificationOutcome | None:
+    def _knowledge_route(
+        self, outcomes: list[ClassificationOutcome]
+    ) -> ClassificationOutcome | None:
         if any(
             outcome.parse_failed
-            or INTENT_TO_PATH[outcome.intent] not in {Path.KNOWLEDGE, Path.FIXED}
+            or (
+                INTENT_TO_PATH[outcome.intent] not in {Path.KNOWLEDGE, Path.FIXED}
+                and not self._defers(outcome)
+            )
             for outcome in outcomes
         ):
             return None

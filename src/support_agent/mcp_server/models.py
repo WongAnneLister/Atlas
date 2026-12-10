@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from support_agent.orders.models import Order, Shipment
 
-ReplyStatus = Literal["answered", "handoff", "unsupported"]
+# partial: some parts got a cited answer; the rest are listed in the reply as unanswered.
+ReplyStatus = Literal["answered", "partial", "handoff", "unsupported"]
 
 
 class CitationView(BaseModel):

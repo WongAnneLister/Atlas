@@ -77,6 +77,8 @@ def test_read_only_settings_turn_off_every_side_write(seeded: tuple[Settings, An
     assert safe.graph.checkpoint_backend == "memory"
     assert settings.handoff.queue_enabled  # the caller's settings are not changed
     assert safe.mcp.stop_before_nodes == ["after_sales"]
+    assert safe.planning.defer_after_sales_parts
+    assert not settings.planning.defer_after_sales_parts  # chat keeps the after-sales flow
 
 
 def test_customer_comes_from_cli_or_env_never_empty(
@@ -194,3 +196,47 @@ async def test_order_tools_are_bound_to_the_server_customer(
     assert "Order not found for this customer." in theirs.content[0].text  # type: ignore[union-attr]
     assert foreign not in theirs.content[0].text  # type: ignore[union-attr]
     assert empty.is_error
+
+
+class _StubGraph:
+    """A finished turn as the graph returns it; only the reply mapping is under test."""
+
+    checkpointer = None
+
+    def __init__(self, result: dict[str, Any]) -> None:
+        self.result = result
+
+    def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> dict[str, Any]:
+        assert kwargs["interrupt_before"] == ["after_sales"]
+        return self.result
+
+    def get_state(self, config: Any) -> Any:
+        return type("Snapshot", (), {"next": ()})()
+
+
+@pytest.mark.parametrize(
+    ("answer_status", "has_handoff", "expected"),
+    [
+        ("answered", False, "answered"),
+        ("partial", True, "partial"),
+        ("handoff", True, "handoff"),
+    ],
+)
+def test_reply_status_separates_partial_from_handoff(
+    seeded: tuple[Settings, OrderService], answer_status: str, has_handoff: bool, expected: str
+) -> None:
+    settings = read_only_settings(seeded[0])
+    result: dict[str, Any] = {
+        "answer": "Returns are accepted within 30 days [1].",
+        "answer_status": answer_status,
+        "citations": [
+            {"n": 1, "chunk_id": "c", "section_id": "returns.s", "heading_path": "Returns"}
+        ],
+        "trace": ["input_guard", "rewrite", "plan", "classify", "retrieve_part"],
+        "handoff": {"reason": "unsupported_part"} if has_handoff else None,
+    }
+    tools = AtlasTools(_StubGraph(result), seeded[1], "CUST-0001", settings.mcp)
+    reply = tools.ask_support("Return window? Also, when does my replacement arrive?")
+    assert reply.status == expected
+    assert reply.citations[0].section_id == "returns.s"
+    assert reply.handoff_reason == ("unsupported_part" if has_handoff else None)
