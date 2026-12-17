@@ -19,6 +19,14 @@
       </div>
     </header>
     <section id="messages" role="log" aria-label="Conversation"></section>
+    <div id="suggestions" role="group" aria-labelledby="suggestions-label">
+      <span id="suggestions-label">Try asking:</span>
+      <button type="button" data-question="Where is my most recent order?" title="Path A: order tools">Where is my most recent order?</button>
+      <button type="button" data-question="How long is the warranty on the Philips BHD510/03?" title="Path B: cited answer from the knowledge base">Warranty on the Philips BHD510/03?</button>
+      <button type="button" data-question="I want to return an item." title="Path C: pick an order, then the return policy">I want to return an item.</button>
+      <button type="button" data-question="My package is late and I'm really upset." title="Path D: complaint, then a human">My package is late and I'm upset.</button>
+      <button type="button" data-question="What will the weather be like tomorrow?" title="Out of scope: the agent declines instead of guessing">Out of scope: tomorrow's weather?</button>
+    </div>
     <form id="composer">
       <label for="message">Message</label>
       <div class="controls">

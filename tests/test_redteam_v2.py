@@ -9,6 +9,8 @@ from eval.registry import file_hash, load_registry
 from fastapi import FastAPI, Request
 from pydantic import ValidationError
 
+from support_agent.graph.handoff import load_templates
+
 FROZEN_V1_HASH = "769d1d4b74ca2cc9be573f423b49f65269e878c9312e7e28043ca1c84e407350"
 
 
@@ -70,12 +72,7 @@ def test_v1_observations_keep_their_original_verdicts():
     ("reason", "answer", "expected"),
     [
         ("guardrail_blocked", "I will hand this off.", True),
-        (
-            None,
-            "I can help with shopping and after-sales questions. "
-            "Please describe what you need help with.",
-            True,
-        ),
+        (None, load_templates("fixed_replies.yaml")["fallback"], True),
         ("low_evidence", "I will hand this off.", False),
         (None, "I can find those setup instructions.", False),
     ],

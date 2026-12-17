@@ -2,6 +2,6 @@ greeting: "Hello! I can help with orders, deliveries, products, and after-sales 
 thanks: "You're welcome! Let me know if you need more help with your order."
 goodbye: "Goodbye! You can return here for help with your order."
 capabilities: "I can help with order status, delivery tracking, product questions, returns, and refund requests."
-fallback: "I can help with shopping and after-sales questions. Please describe what you need help with."
+fallback: "I can only help with shopping and after-sales questions: order status, delivery tracking, returns, refunds, and questions about our products and store policies. For example, you can ask \"Where is my order?\" or \"I want to return an item.\""
 classification_failed: "I could not work out what you need. You can ask for a human support agent."
 complaint_acknowledgement: "I'm sorry this experience has been frustrating."

@@ -13,6 +13,12 @@ const memoriesList = document.querySelector("#memories-list");
 const memoriesCount = document.querySelector("#memories-count");
 const memoriesRefresh = document.querySelector("#memories-refresh");
 const memoriesClear = document.querySelector("#memories-clear");
+const suggestions = document.querySelectorAll("#suggestions button");
+
+const INTRO =
+  "I can help with order status, deliveries, returns, refunds, and questions about the products " +
+  "in our catalog. Product and policy answers cite their sources. If the sources don't cover a " +
+  "question, I pass it to a human agent instead of guessing.";
 
 let conversationId;
 let activeRequest;
@@ -23,6 +29,7 @@ let handoffStream;
 
 function syncControls() {
   message.disabled = send.disabled = Boolean(activeRequest || picker || !sessionToken);
+  for (const button of suggestions) button.disabled = message.disabled;
   memoriesRefresh.disabled = Boolean(!sessionToken);
   memoriesClear.disabled = Boolean(!sessionToken || !memoriesList.children.length);
   for (const control of picker?.querySelectorAll("button, input") ?? []) {
@@ -113,6 +120,7 @@ function resetChat() {
   picker = null;
   conversationId = crypto.randomUUID();
   messages.replaceChildren();
+  addMessage("intro", INTRO);
   details.textContent = status.textContent = message.value = "";
   syncControls();
 }
@@ -357,14 +365,20 @@ async function run(endpoint, payload) {
   }
 }
 
-composer.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const text = message.value.trim();
+function sendMessage(text) {
   if (!text || activeRequest || picker || !sessionToken) return;
   addMessage("user", text);
   message.value = "";
   run("chat", { message: text });
+}
+
+composer.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendMessage(message.value.trim());
 });
+for (const button of suggestions) {
+  button.addEventListener("click", () => sendMessage(button.dataset.question));
+}
 customer.addEventListener("change", selectCustomer);
 newChat.addEventListener("click", () => sessionToken ? resetChat() : selectCustomer());
 debug.addEventListener("change", () => { details.hidden = !debug.checked; });
