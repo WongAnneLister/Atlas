@@ -157,16 +157,6 @@ def predict(intent: Intent) -> dict[str, Any]:
         (
             [
                 predict(Intent.POLICY_QUESTION),
-                predict(Intent.ORDER_STATUS),
-                predict(Intent.ORDER_STATUS),
-            ],
-            [Intent.POLICY_QUESTION, Intent.ORDER_STATUS],
-            "whole",
-            Path.TOOLS,
-        ),
-        (
-            [
-                predict(Intent.POLICY_QUESTION),
                 RuntimeError("invalid"),
                 predict(Intent.POLICY_QUESTION),
             ],
@@ -203,6 +193,41 @@ def test_classifier_routes_by_part_intents(
     expected_calls = [RETURN, SHIPPING] if route_source == "parts" else [RETURN, SHIPPING, QUESTION]
     assert model.calls == [("IntentPrediction", query) for query in expected_calls]
     assert outcome["trace"] == ["rewrite", "plan", "classify"]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_classifier_splits_off_one_operational_part(enabled: bool) -> None:
+    """Commit 37: the order part is kept aside; off, the whole message takes the tools path."""
+    model = PlanningModel(
+        responses=["unused"],
+        outputs=[
+            predict(Intent.POLICY_QUESTION),
+            predict(Intent.ORDER_STATUS),
+            predict(Intent.ORDER_STATUS),
+        ],
+    )
+    state = ConversationState.model_validate(
+        {"rewritten_query": QUESTION, "parts": PLANNED, "trace": ["rewrite", "plan"]}
+    )
+    settings = Settings()
+    settings.planning.operational_parts = enabled
+
+    outcome = Classifier(model, settings)(state)
+
+    if enabled:
+        assert outcome["route_source"] == "parts"
+        assert outcome["path"] == Path.KNOWLEDGE
+        assert [part.intent for part in outcome["parts"]] == [Intent.POLICY_QUESTION]
+        assert outcome["operational_part"].text == SHIPPING
+        assert outcome["operational_part"].intent == Intent.ORDER_STATUS
+        assert model.calls == [("IntentPrediction", query) for query in (RETURN, SHIPPING)]
+    else:
+        assert outcome["route_source"] == "whole"
+        assert outcome["path"] == Path.TOOLS
+        assert outcome["operational_part"] is None
+        assert model.calls == [
+            ("IntentPrediction", query) for query in (RETURN, SHIPPING, QUESTION)
+        ]
 
 
 @pytest.mark.parametrize(

@@ -65,6 +65,7 @@ Context → Read first → Task → Requirements → Tests → Out of scope → 
 | 33 | [33-load-test-slo.md](33-load-test-slo.md) | SLO、压测、先 profile 再优化瓶颈 | 运维 | 19, 26, 28 |
 | 34 | [34-deploy-readme-v2.md](34-deploy-readme-v2.md) | 公网部署 + 花费上限 + 发布流程 + README v2 | 运维 | 全部 |
 | 36 | [36-mcp-server.md](36-mcp-server.md) | 只读 MCP server：别的 agent 通过 MCP 调 Atlas，知识回答仍必须过完整的图和 gate | Agent | 21, 31, 34 |
+| 37 | [37-mixed-operational-parts.md](37-mixed-operational-parts.md) | 混合问题：一个订单/退款/投诉段 + 知识段各走各的路径再合并；先建混合题评测，不再悄悄丢问题 | 路由 | 16, 24, 36 |
 | ✅ | **检查点 5** | v2 上线 | | |
 
 按你专攻的四块看：

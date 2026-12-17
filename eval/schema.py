@@ -120,6 +120,54 @@ class MultipartItem(BaseModel):
         return self
 
 
+OperationalIntent = Literal[
+    "order_status", "shipping_delivery", "refund_request", "return_exchange", "complaint"
+]
+
+
+class OperationalPart(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    text: str = Field(min_length=1)
+    intent: OperationalIntent
+    order_id: str = Field(pattern=r"^ORD-\d{6}$")
+
+    @model_validator(mode="after")
+    def _names_its_order(self) -> OperationalPart:
+        if self.order_id not in self.text:
+            raise ValueError("Operational parts must name their order")
+        return self
+
+
+class MixedItem(BaseModel):
+    """One operational request and one knowledge question in a single customer message."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(min_length=1)
+    split: Split
+    group: OperationalIntent
+    question: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    operational: OperationalPart
+    knowledge: MultipartPart
+    knowledge_first: bool = Field(strict=True)
+    reviewed: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> MixedItem:
+        if self.group != self.operational.intent:
+            raise ValueError("Mixed item group must be its operational intent")
+        first, second = (
+            (self.knowledge.text, self.operational.text)
+            if self.knowledge_first
+            else (self.operational.text, self.knowledge.text)
+        )
+        if not self.question.startswith(first) or not self.question.endswith(second):
+            raise ValueError("Mixed item question must join its two parts in order")
+        return self
+
+
 ClaimVerdict = Literal["supported", "partial", "unsupported"]
 ClaimLabel = Literal["supported", "unsupported"]
 ClaimPerturbation = Literal["number", "duration", "amount", "model", "uncited_sentence"]

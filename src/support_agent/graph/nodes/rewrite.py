@@ -35,6 +35,8 @@ def reset_turn() -> dict[str, Any]:
         "path": None,
         "route_source": "whole",
         "parts": [],
+        "operational_part": None,
+        "part_reply": None,
         "part_retrievals": Overwrite([]),
         "intent_low_confidence": False,
         "classification_failed": False,

@@ -56,6 +56,24 @@ def test_checkpoint_serializer_keeps_retrieval_filters() -> None:
     assert serde.loads_typed(serde.dumps_typed(filters)) == filters
 
 
+def test_checkpoint_serializer_keeps_the_kept_part_reply() -> None:
+    """Commit 37: a refund picker interrupt resumes with the knowledge reply still kept."""
+    from support_agent.graph.intents import Intent
+    from support_agent.graph.parts import QueryPart
+    from support_agent.graph.postgres import checkpoint_serializer
+    from support_agent.graph.state import CitationRecord, PartReply
+
+    reply = PartReply(
+        answer="Returns are accepted within 30 days. [1]",
+        citations=[CitationRecord(n=1, chunk_id="c", section_id="s", heading_path="Returns")],
+        parts=[QueryPart(text="Return window?", intent=Intent.POLICY_QUESTION, answered=True)],
+    )
+    serde = checkpoint_serializer()
+    value = serde.loads_typed(serde.dumps_typed(reply))
+    assert isinstance(value, PartReply)
+    assert value == reply
+
+
 def test_checkpoint_serializers_keep_part_routing_and_evidence(tmp_path: Path) -> None:
     from langgraph.checkpoint.sqlite import SqliteSaver
     from langgraph.graph import END, START, StateGraph

@@ -1,0 +1,34 @@
+{
+  "kind": "multipart-mixed",
+  "split": "all",
+  "git_sha": "81a030ecba1dff218e2859833ed3af3a8a2fb5f8",
+  "config_hash": "c3cfd27d568c05723cf04af35f511db9954e317d8041d240d1b3e2f15a59c0ed",
+  "models": {
+    "fast": "deepseek-flash",
+    "main": "deepseek-flash"
+  },
+  "datasets": {
+    "multipart_mixed_v1": {
+      "version": "v1",
+      "sha256": "81897cfa81f407387c8f5cb39e50ff40a3782998cad28141d43255cc98670a8b"
+    }
+  },
+  "seed": null,
+  "dirty": true,
+  "started_at": "2026-12-17T16:08:41.847976Z",
+  "ended_at": "2026-12-17T16:44:29.929361Z",
+  "cost_usd": 0.19861319999999993,
+  "cost_note": null,
+  "command": [
+    "eval-multipart-mixed",
+    "--workers",
+    "1",
+    "--split",
+    "all"
+  ],
+  "source": {
+    "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+    "operational_parts": true,
+    "workers": 1
+  }
+}

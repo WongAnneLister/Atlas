@@ -24,6 +24,11 @@ class PlanningSettings(BaseModel):
     # The read-only MCP server turns it on, so the knowledge parts still get answered and the
     # after-sales part is listed as unsupported instead of dropping the whole question.
     defer_after_sales_parts: bool = False
+    # Commit 37: a split message with exactly one operational part (order, refund, return,
+    # complaint) answers its knowledge parts first, then runs that part on its own path. When a
+    # split message still falls back to one operational path, every unattempted knowledge part is
+    # named in a handoff. Off restores the whole-message fallback.
+    operational_parts: bool = True
 
 
 class KnowledgeSettings(BaseModel):

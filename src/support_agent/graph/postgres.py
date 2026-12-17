@@ -14,7 +14,7 @@ from support_agent.graph.coverage import CoverageAnswer
 from support_agent.graph.handoff import HandoffPayload, HandoffReason
 from support_agent.graph.intents import Intent, Path
 from support_agent.graph.parts import PartRetrievalRequest, PartRetrievalResult, QueryPart
-from support_agent.graph.state import CitationRecord
+from support_agent.graph.state import CitationRecord, PartReply
 from support_agent.grounding.claims import ClaimAssessment, GroundingDraft
 from support_agent.orders.models import Order, OrderItem, OrderStatus, RefundRequest, Shipment
 from support_agent.reliability.events import ReliabilityEvent
@@ -40,6 +40,7 @@ def checkpoint_serializer() -> JsonPlusSerializer:
         OrderItem,
         OrderStatus,
         PartRetrievalRequest,
+        PartReply,
         PartRetrievalResult,
         Path,
         QueryPart,

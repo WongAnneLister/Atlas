@@ -257,6 +257,7 @@ planning:
   min_question_marks: 2
   long_query_words: 45
   defer_after_sales_parts: false  # MCP read-only mode turns this on (docs/MCP.md)
+  operational_parts: true  # commit 37; see eval/reports/multipart_mixed.md
 
 knowledge:
   partial_answers: true

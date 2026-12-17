@@ -158,6 +158,18 @@ datasets:
   changelog:
   - Freeze seeded pairs of same-split eval_v1 questions for part-level scoring.
   - Balance which part comes first in half-answerable pairs within each split.
+- name: multipart_mixed_v1
+  version: v1
+  path: eval/sets/multipart_mixed_v1.jsonl
+  sha256: 81897cfa81f407387c8f5cb39e50ff40a3782998cad28141d43255cc98670a8b
+  items: 60
+  splits:
+    dev: 30
+    test: 30
+  reviewed: 0
+  license_scope: local_only
+  changelog:
+  - Freeze one operational request (five intents, real orders of the eval customer) plus one same-split eval_v1 question per item; half put the knowledge question first.
 - name: claims_v1
   version: v3
   path: eval/sets/claims_v1.jsonl

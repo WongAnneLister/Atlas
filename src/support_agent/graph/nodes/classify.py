@@ -18,6 +18,8 @@ from support_agent.reliability.llm_calls import ReliableModels
 from support_agent.reliability.structured import StructuredOutputError, parse_response
 
 logger = logging.getLogger(__name__)
+# Paths that act on the customer's account rather than answer from the knowledge base.
+OPERATIONAL_PATHS = frozenset({Path.TOOLS, Path.AFTER_SALES, Path.COMPLAINT})
 PROMPT_PATH = FilePath(__file__).resolve().parents[1] / "prompts" / "classify.md"
 
 
@@ -81,6 +83,7 @@ class Classifier:
     def __call__(self, state: ConversationState) -> dict[str, Any]:
         parts = state.parts
         part_route = None
+        operational: QueryPart | None = None
         if len(parts) > 1:
             outcomes = [self.classify(part.text) for part in parts]
             parts = [
@@ -88,11 +91,16 @@ class Classifier:
                 for part, outcome in zip(parts, outcomes, strict=True)
             ]
             part_route = self._knowledge_route(outcomes)
+            if part_route is None and self.settings.planning.operational_parts:
+                split = self._operational_split(parts, outcomes)
+                if split is not None:
+                    parts, operational, part_route = split
 
         outcome = part_route if part_route is not None else self.classify(state.rewritten_query)
         path = INTENT_TO_PATH[outcome.intent]
         return {
             "parts": parts,
+            "operational_part": operational,
             "route_source": "parts" if part_route is not None else "whole",
             "intent": outcome.intent,
             "intent_confidence": outcome.confidence,
@@ -128,6 +136,28 @@ class Classifier:
                 "failure_reason": reason,
             }
         )
+
+    def _operational_split(
+        self, parts: list[QueryPart], outcomes: list[ClassificationOutcome]
+    ) -> tuple[list[QueryPart], QueryPart, ClassificationOutcome] | None:
+        """Separate one operational part so the knowledge parts can take the part route.
+
+        Returns the remaining parts, the operational part and the outcome that routes the
+        remaining parts, or None when the message must keep the whole-message route.
+        """
+        if any(outcome.parse_failed for outcome in outcomes):
+            return None
+        paths = [INTENT_TO_PATH[outcome.intent] for outcome in outcomes]
+        operational = [index for index, path in enumerate(paths) if path in OPERATIONAL_PATHS]
+        if len(operational) != 1 or Path.KNOWLEDGE not in paths:
+            return None
+        index = operational[0]
+        rest = [outcome for position, outcome in enumerate(outcomes) if position != index]
+        route = self._knowledge_route(rest)
+        if route is None:
+            return None
+        remaining = [part for position, part in enumerate(parts) if position != index]
+        return remaining, parts[index], route
 
     def _knowledge_route(
         self, outcomes: list[ClassificationOutcome]

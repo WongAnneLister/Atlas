@@ -1,0 +1,76 @@
+{
+  "metrics": {
+    "item_success": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 60,
+      "count": 0,
+      "wilson_upper": 0.06017185214208983,
+      "rule_of_three_upper": 0.05
+    },
+    "kn_answered_gold": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 40,
+      "count": 0,
+      "wilson_upper": 0.0876216011972866,
+      "rule_of_three_upper": 0.075
+    },
+    "kn_correct": {
+      "interval": {
+        "point": 0.13333333333333333,
+        "low": 0.05,
+        "high": 0.21708333333333107
+      },
+      "n": 60,
+      "count": 8,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "kn_false_accept": {
+      "interval": {
+        "point": 0.2,
+        "low": 0.05,
+        "high": 0.4
+      },
+      "n": 20,
+      "count": 4,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "kn_silent_drop": {
+      "interval": {
+        "point": 0.5166666666666667,
+        "low": 0.38333333333333336,
+        "high": 0.6333333333333333
+      },
+      "n": 60,
+      "count": 31,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "op_handled": {
+      "interval": {
+        "point": 0.6833333333333333,
+        "low": 0.5666666666666667,
+        "high": 0.8
+      },
+      "n": 60,
+      "count": 41,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    }
+  },
+  "statistics": {},
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 17,
+    "alpha": 0.05
+  }
+}

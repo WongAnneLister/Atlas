@@ -27,7 +27,7 @@ COMPOSE_PYTHON ?= $(RUN) python
         eval-chunking-e2e eval-safety-fixes eval-order-grounding eval-order-replies eval-model-veto \
         results eval-refund-policy eval-refund-decisions eval-validate-all eval-registry-bump \
         eval-time-sensitive-build eval-time-sensitive eval-time-sensitive-e2e eval-policy-versions-report \
-        eval-cross-doc-failures eval-multipart-build eval-multipart eval-query-planning-report \
+        eval-cross-doc-failures eval-multipart-build eval-multipart eval-multipart-mixed-build eval-multipart-mixed eval-query-planning-report \
         eval-claims-build eval-claims-label eval-claims eval-claims-verify eval-claim-grounding-report eval-context-regression-report eval-sim-rescore eval-answer-budget-exposure eval-sim-replay \
         eval-cache eval-sim-build eval-sim eval-context eval-memory-short eval-memory-long eval-context-ab bench-kv loop-report seed-handoff-demo drift-report replay-traffic loadtest \
         eval-index-release eval-chunk-sizes eval-index-lifecycle eval-rerank-cache eval-import-legacy eval-judge-calibration eval-smoke-build eval-smoke eval-redteam-build eval-redteam chaos eval-gate eval-baseline
@@ -336,6 +336,12 @@ eval-multipart-build:
 
 eval-multipart:
 	$(RUN) python -m eval.multipart_eval $(E2E_SPEED_ARGS) $(MULTIPART_ARGS)
+
+eval-multipart-mixed-build:
+	$(RUN) python -m eval.build_multipart_mixed
+
+eval-multipart-mixed:
+	$(RUN) python -m eval.multipart_mixed_eval $(E2E_SPEED_ARGS) $(MULTIPART_MIXED_ARGS)
 
 eval-query-planning-report:
 	$(RUN) python -m eval.query_planning_report $(QUERY_PLANNING_REPORT_ARGS)

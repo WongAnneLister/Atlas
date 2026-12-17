@@ -20,6 +20,7 @@ from support_agent.graph.nodes.fixed import fixed_reply
 from support_agent.graph.nodes.ground import GroundingPath
 from support_agent.graph.nodes.input_guard import InputGuard
 from support_agent.graph.nodes.knowledge import KnowledgePath, route_after_gate
+from support_agent.graph.nodes.operational_part import start_operational
 from support_agent.graph.nodes.output_guard import OutputGuard
 from support_agent.graph.nodes.part_retrieval import PartKnowledgeRetrieval, route_after_parts_gate
 from support_agent.graph.nodes.plan import Planner
@@ -55,6 +56,11 @@ def dispatch_after_classify(state: ConversationState) -> str | list[Send]:
         for index, part in enumerate(state.parts)
         if part.intent is not None and INTENT_TO_PATH[part.intent] == Path.KNOWLEDGE
     ]
+
+
+def route_after_knowledge(state: ConversationState) -> str:
+    """After the knowledge parts' reply, run the split-off operational part, if any."""
+    return "operational_part" if state.operational_part is not None else "output_guard"
 
 
 def route_after_tools(state: ConversationState) -> str:
@@ -236,13 +242,25 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
         add_node("ground", GroundingPath(deps))
         graph.add_conditional_edges(
             "answer",
-            lambda state: "ground" if state.grounding_drafts else "output_guard",
-            ["ground", "output_guard"],
+            lambda state: "ground" if state.grounding_drafts else route_after_knowledge(state),
+            ["ground", "operational_part", "output_guard"],
         )
-        graph.add_edge("ground", "output_guard")
+        graph.add_conditional_edges(
+            "ground", route_after_knowledge, ["operational_part", "output_guard"]
+        )
     else:
-        graph.add_edge("answer", "output_guard")
-    graph.add_edge("handoff", "output_guard")
+        graph.add_conditional_edges(
+            "answer", route_after_knowledge, ["operational_part", "output_guard"]
+        )
+    graph.add_conditional_edges(
+        "handoff", route_after_knowledge, ["operational_part", "output_guard"]
+    )
+    add_node("operational_part", start_operational)
+    graph.add_conditional_edges(
+        "operational_part",
+        route_by_path,
+        [name for path, name in PATH_NODES.items() if path != Path.KNOWLEDGE],
+    )
     add_node("refund_load", refund.load_order)
     add_node("refund_retrieve", refund.retrieve_policy)
     add_node("refund_decide", refund.decide)

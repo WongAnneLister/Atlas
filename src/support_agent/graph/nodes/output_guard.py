@@ -17,6 +17,11 @@ from support_agent.graph.handoff import (
     make_handoff,
     mark_parts_handed_off,
 )
+from support_agent.graph.reply_merge import (
+    merge_part_reply,
+    name_unattempted_parts,
+    unattempted_knowledge_parts,
+)
 from support_agent.graph.state import ConversationState
 from support_agent.graph.turn_identity import current_graph_config
 from support_agent.guardrails.output import OutputChecks, OutputFlag
@@ -65,8 +70,28 @@ class OutputGuard:
             return "unbacked_commitment"
         return None
 
+    def _merged(self, state: ConversationState) -> ConversationState:
+        """One reply per message: join the parts of a split message before any check."""
+        if state.part_reply is not None:
+            return merge_part_reply(state)
+        if self.deps.settings.planning.operational_parts and (
+            unattempted := unattempted_knowledge_parts(state)
+        ):
+            return name_unattempted_parts(state, unattempted)
+        return state
+
     def __call__(self, state: ConversationState) -> dict[str, Any]:
         trace = [*state.trace, "output_guard"]
+        merged = self._merged(state)
+        merge_update: dict[str, Any] = {}
+        if merged is not state:
+            merge_update = {
+                "parts": merged.parts,
+                "route_source": merged.route_source,
+                "retrieval": merged.retrieval,
+                "part_reply": None,
+            }
+            state = merged
         violation = self._violation(state)
         if violation is None:
             self._maybe_cache_answer(state)
@@ -78,6 +103,7 @@ class OutputGuard:
                 "messages": [AIMessage(content=state.answer)] if state.answer else [],
                 "handoff": state.handoff,
                 "citations": [citation.model_dump() for citation in state.citations],
+                **merge_update,
                 **handoff_update,
                 "trace": trace,
             }
@@ -96,6 +122,7 @@ class OutputGuard:
             update["messages"][0] = update["messages"][0].model_copy(update={"id": unsafe.id})
         handoff_update = self._maybe_enqueue_handoff(current, update.get("handoff"))
         return {
+            **merge_update,
             **update,
             **parts_update,
             **handoff_update,

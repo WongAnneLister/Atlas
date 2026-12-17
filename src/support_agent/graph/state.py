@@ -30,6 +30,17 @@ class CitationRecord(BaseModel):
     heading_path: str
 
 
+class PartReply(BaseModel):
+    """The knowledge parts' reply, kept while the operational part of the same message runs."""
+
+    answer: str = ""
+    citations: list[CitationRecord] = Field(default_factory=list)
+    handoff: HandoffPayload | None = None
+    parts: list[QueryPart] = Field(default_factory=list)
+    # The kept chunks, so the output guard's evidence still covers the knowledge citations.
+    retrieval: list[RetrievedChunk] = Field(default_factory=list)
+
+
 class ConversationState(BaseModel):
     messages: Annotated[list[AnyMessage], add_messages] = Field(default_factory=list)
     customer_id: str | None = None
@@ -42,6 +53,8 @@ class ConversationState(BaseModel):
     path: Path | None = None
     route_source: Literal["whole", "parts"] = "whole"
     parts: list[QueryPart] = Field(default_factory=list)
+    operational_part: QueryPart | None = None
+    part_reply: PartReply | None = None
     part_retrievals: Annotated[list[PartRetrievalResult], add] = Field(default_factory=list)
     intent_low_confidence: bool = False
     classification_failed: bool = False

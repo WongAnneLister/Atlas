@@ -191,11 +191,14 @@ def test_all_gates_fail_or_one_dependency_fails_without_answer_model(
 
 @pytest.mark.parametrize("second", [Intent.ORDER_STATUS, ValueError("parse failure")])
 def test_operational_part_or_classification_error_falls_back_to_whole_query(monkeypatch, second):
+    """Legacy whole-message fallback: switch off (commit 37), or a part failed to classify."""
     question = f"{RETURNS} Also, {ORDER}"
     retriever = Retriever({})
+    settings = Settings()
+    settings.planning.operational_parts = isinstance(second, Exception)
     result, calls = graph_result(
         monkeypatch,
-        Settings(),
+        settings,
         question,
         [RETURNS, ORDER],
         {RETURNS: Intent.POLICY_QUESTION, ORDER: second, question: Intent.TALK_TO_HUMAN},
@@ -213,6 +216,9 @@ def test_operational_part_or_classification_error_falls_back_to_whole_query(monk
     assert result["path"] == Path.TOOLS
     assert [text for site, text in calls if site == "classify"] == [RETURNS, ORDER, question]
     assert not retriever.calls
+    listed = [part.text for part in result["handoff"].parts if part.handed_off]
+    # Commit 37: with the split on, the unattempted knowledge part is named, not dropped.
+    assert listed == ([RETURNS] if settings.planning.operational_parts else [])
 
 
 @pytest.mark.parametrize(
@@ -306,6 +312,8 @@ def test_after_sales_part_is_deferred_only_when_configured(monkeypatch, seeded, 
     settings, service = seeded
     settings.grounding.enabled = False
     settings.planning.defer_after_sales_parts = defer
+    # This test pins the deferral switch; tests/test_mixed_operational_parts.py covers the split.
+    settings.planning.operational_parts = False
     result, calls = graph_result(
         monkeypatch,
         settings,
