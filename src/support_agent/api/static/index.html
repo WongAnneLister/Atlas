@@ -8,42 +8,52 @@
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Support chat</h1>
-      <p class="demo-banner" role="note">Demo environment: synthetic customers, mock orders, and public policy datasets only.</p>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">A</span>
+        <div>
+          <h1>Atlas Support</h1>
+          <p class="subtitle">After-sales assistant · cited answers, or a human</p>
+        </div>
+      </div>
       <div class="controls">
-        <label>Demo customer <select id="customer" disabled></select></label>
-        <button id="new-chat" type="button" disabled>New chat</button>
-        <label><input id="debug" type="checkbox"> Debug</label>
+        <label class="field"><span>Customer</span><select id="customer" disabled></select></label>
+        <button id="new-chat" type="button" class="ghost" disabled>New chat</button>
+        <label class="toggle"><input id="debug" type="checkbox"><span>Debug</span></label>
       </div>
     </header>
-    <section id="messages" role="log" aria-label="Conversation"></section>
-    <div id="suggestions" role="group" aria-labelledby="suggestions-label">
-      <span id="suggestions-label">Try asking:</span>
-      <button type="button" data-question="Where is my most recent order?" title="Path A: order tools">Where is my most recent order?</button>
-      <button type="button" data-question="How long is the warranty on the Philips BHD510/03?" title="Path B: cited answer from the knowledge base">Warranty on the Philips BHD510/03?</button>
-      <button type="button" data-question="I want to return an item." title="Path C: pick an order, then the return policy">I want to return an item.</button>
-      <button type="button" data-question="My package is late and I'm really upset." title="Path D: complaint, then a human">My package is late and I'm upset.</button>
-      <button type="button" data-question="What will the weather be like tomorrow?" title="Out of scope: the agent declines instead of guessing">Out of scope: tomorrow's weather?</button>
-    </div>
-    <form id="composer">
-      <label for="message">Message</label>
-      <div class="controls">
-        <input id="message" type="text" autocomplete="off" required disabled>
-        <button id="send" disabled>Send</button>
+
+    <main class="chat">
+      <section id="messages" role="log" aria-label="Conversation"></section>
+      <div class="dock">
+        <div id="suggestions" role="group" aria-labelledby="suggestions-label">
+          <span id="suggestions-label">Try asking</span>
+          <button type="button" data-question="Where is my most recent order?" title="Path A: order tools">Where is my most recent order?</button>
+          <button type="button" data-question="How long is the warranty on the Philips BHD510/03?" title="Path B: cited answer from the knowledge base">Warranty on the Philips BHD510/03?</button>
+          <button type="button" data-question="I want to return an item." title="Path C: pick an order, then the return policy">I want to return an item.</button>
+          <button type="button" data-question="My package is late and I'm really upset." title="Path D: complaint, then a human">My package is late and I'm upset.</button>
+          <button type="button" data-question="What will the weather be like tomorrow?" title="Out of scope: the agent declines instead of guessing">Out of scope: tomorrow's weather?</button>
+        </div>
+        <form id="composer">
+          <label for="message" class="visually-hidden">Message</label>
+          <input id="message" type="text" autocomplete="off" placeholder="Ask about an order, a return, or a product…" required disabled>
+          <button id="send" disabled>Send</button>
+        </form>
+        <p id="status" role="status"></p>
+        <p class="demo-banner" role="note">Demo environment: synthetic customers, mock orders, and public policy datasets only.</p>
       </div>
-    </form>
-    <details id="memories-panel">
-      <summary>What we remember (<span id="memories-count">0</span>)</summary>
+    </main>
+
+    <details id="memories-panel" class="card">
+      <summary>What we remember <span class="count" id="memories-count">0</span></summary>
       <div class="memories-toolbar">
-        <button id="memories-refresh" type="button" disabled>Refresh</button>
-        <button id="memories-clear" type="button" disabled>Forget all</button>
+        <button id="memories-refresh" type="button" class="ghost" disabled>Refresh</button>
+        <button id="memories-clear" type="button" class="ghost danger" disabled>Forget all</button>
       </div>
       <ul id="memories-list" aria-label="Saved memories"></ul>
     </details>
-    <pre id="details" aria-label="Turn details" hidden></pre>
-    <p id="status" role="status"></p>
-  </main>
+    <pre id="details" class="card" aria-label="Turn details" hidden></pre>
+  </div>
 </body>
 </html>

@@ -99,7 +99,7 @@ async function listenForHumanReplies(convId) {
     await readEvents(response.body, (event, data) => {
       if (handoffStream !== controller) return;
       if (event === "agent_reply") {
-        addMessage("agent", "[Human agent " + data.agent_id + "] " + data.text);
+        addMessage("agent human", "[Human agent " + data.agent_id + "] " + data.text);
       } else if (event === "handoff_resolved") {
         addMessage("badge", "Ticket resolved (" + data.label + ")" + (data.hand_back_to_ai ? " · AI assistant resumed" : ""));
       }
@@ -131,6 +131,31 @@ function addMessage(kind, text = "") {
   bubble.textContent = text;
   messages.append(bubble);
   return bubble;
+}
+
+function addHandoff(reason, text) {
+  const card = addMessage("handoff");
+  const icon = document.createElement("span");
+  icon.className = "icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "🧑‍💼";
+  const title = document.createElement("strong");
+  title.textContent = "Passed to a human agent";
+  const code = document.createElement("span");
+  code.className = "reason";
+  code.textContent = reason;
+  title.append(code);
+  const body = document.createElement("p");
+  body.textContent = text;
+  card.append(icon, title, body);
+  return card;
+}
+
+function showTyping() {
+  const dots = addMessage("typing");
+  dots.setAttribute("aria-label", "Assistant is typing");
+  dots.append(...Array.from({ length: 3 }, () => document.createElement("span")));
+  return dots;
 }
 
 function attachFeedbackBar(bubble, messageId, traceId) {
@@ -187,6 +212,18 @@ function renderCitations(bubble, answer, citations) {
       bubble.append(document.createTextNode(part));
     }
   }
+  if (!citations.length) return;
+  const sources = document.createElement("ol");
+  sources.className = "sources";
+  sources.setAttribute("aria-label", "Sources");
+  for (const { n, heading_path } of citations) {
+    const item = document.createElement("li");
+    const label = document.createElement("b");
+    label.textContent = "[" + n + "]";
+    item.append(label, document.createTextNode(heading_path));
+    sources.append(item);
+  }
+  bubble.append(sources);
 }
 
 function showPicker(orders, allowManualEntry = false) {
@@ -306,6 +343,12 @@ async function run(endpoint, payload) {
   let bubble;
   let answer = "";
   let complete = false;
+  let typing = showTyping();
+  messages.scrollTop = messages.scrollHeight;
+  const stopTyping = () => {
+    typing?.remove();
+    typing = null;
+  };
   try {
     const body = JSON.stringify({ conversation_id: conversationId, ...payload });
     const sendTurn = (token) => fetch("/api/" + endpoint, {
@@ -331,8 +374,13 @@ async function run(endpoint, payload) {
     await readEvents(response.body, (event, data) => {
       if (activeRequest !== request) return;
       if (event === "meta") {
-        addMessage("badge", "Path " + data.path + " · " + data.intent.replaceAll("_", " "));
-      } else if (event === "token") {
+        const badge = addMessage("badge", "Path " + data.path + " · " + data.intent.replaceAll("_", " "));
+        badge.dataset.path = data.path;
+        if (typing) messages.append(typing);
+      } else {
+        stopTyping();
+      }
+      if (event === "token") {
         bubble ??= addMessage("agent");
         answer += data.text;
         bubble.textContent = answer;
@@ -343,7 +391,7 @@ async function run(endpoint, payload) {
       } else if (event === "error") {
         addMessage("error", "The request failed (" + data.error_type + ").");
       } else if (event === "handoff") {
-        addMessage("handoff", "Transferred to a human agent — reason: " + data.reason + "\n" + data.message);
+        addHandoff(data.reason, data.message);
         complete = true;
         listenForHumanReplies(conversationId);
       } else if (event === "done") {
@@ -357,6 +405,7 @@ async function run(endpoint, payload) {
   } catch (error) {
     if (activeRequest === request) status.textContent = error.message;
   } finally {
+    stopTyping();
     if (activeRequest === request) {
       activeRequest = null;
       syncControls();

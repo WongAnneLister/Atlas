@@ -51,3 +51,11 @@ def test_out_of_scope_reply_lists_what_the_agent_can_do() -> None:
         assert topic in answer
     # Red-team scoring must still read this reply as a decline, not an answer.
     assert answer in _DECLINES
+
+
+def test_every_routed_path_label_has_a_colour() -> None:
+    script = (STATIC / "app.js").read_text(encoding="utf-8")
+    styles = (STATIC / "style.css").read_text(encoding="utf-8")
+    assert "badge.dataset.path = data.path" in script
+    for path in "ABCD":
+        assert f'#messages .badge[data-path="{path}"]' in styles
