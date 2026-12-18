@@ -117,11 +117,24 @@ def fast(intent: Intent = Intent.REFUND_REQUEST) -> StructuredFake:
     )
 
 
-def invoke(graph: Any, question: str, thread: str = "refund") -> dict[str, Any]:
-    return graph.invoke(
-        {"messages": [HumanMessage(content=question)], "customer_id": "CUST-0001"},
-        {"configurable": {"thread_id": thread}},
+def answer_card(
+    graph: Any, result: dict[str, Any], config: Any, reply: str = "confirm", **kwargs: Any
+) -> dict[str, Any]:
+    """Answer the confirmation card shown before a refund request is written (commit 39)."""
+    pending = result.get("__interrupt__") or []
+    if pending and pending[0].value["type"] == "refund_confirm":
+        return graph.invoke(Command(resume=reply), config, **kwargs)
+    return result
+
+
+def invoke(
+    graph: Any, question: str, thread: str = "refund", reply: str = "confirm"
+) -> dict[str, Any]:
+    config = {"configurable": {"thread_id": thread}}
+    result = graph.invoke(
+        {"messages": [HumanMessage(content=question)], "customer_id": "CUST-0001"}, config
     )
+    return answer_card(graph, result, config, reply)
 
 
 def deps(
@@ -174,15 +187,18 @@ def test_refund_uses_verified_order_date_and_explains_historical_citation(
     main = DecisionFake(responses=["unused"], decisions=[decision])
     retriever = PolicyVersionRetriever()
     with deps(settings, service, main, retriever) as graph_deps:
-        result = build_graph(graph_deps).invoke(
+        graph = build_graph(graph_deps)
+        config = {"configurable": {"thread_id": "refund-version"}}
+        result = graph.invoke(
             {
                 "messages": [
                     HumanMessage(content=f"I bought it in August. Please refund {order_id}.")
                 ],
                 "customer_id": customer,
             },
-            {"configurable": {"thread_id": "refund-version"}},
+            config,
         )
+        result = answer_card(graph, result, config)
     assert len(retriever.calls) == 1
     filters = retriever.calls[0]
     assert filters is not None
@@ -199,6 +215,7 @@ def test_refund_uses_verified_order_date_and_explains_historical_citation(
         "refund_load",
         "refund_retrieve",
         "refund_decide",
+        *(["refund_confirm"] if version == "old" else []),
         "refund_act",
         "output_guard",
     ]
@@ -283,6 +300,7 @@ def test_direct_order_yes_creates_one_pending_request(seeded: Any) -> None:
         "refund_load",
         "refund_retrieve",
         "refund_decide",
+        "refund_confirm",
         "refund_act",
         "output_guard",
     ]
@@ -344,7 +362,7 @@ def test_missing_order_interrupts_then_resume_continues(seeded: Any) -> None:
             policy += " Final sale items require review."
         graph_deps.retriever.text = policy
         main.decisions.append(yes_decision(selected_order))
-        result = graph.invoke(Command(resume=selected_id), config)
+        result = answer_card(graph, graph.invoke(Command(resume=selected_id), config), config)
     assert result["refund_request"]["order_id"] == selected_id
     assert main.decision_calls == 1
 
@@ -409,7 +427,7 @@ def test_picker_allows_manual_owned_order_outside_recent_list(
         assert picker["type"] == "order_picker"
         assert picker["allow_manual_entry"] is True
         assert "ORD-000001" not in {item["order_id"] for item in picker["orders"]}
-        result = graph.invoke(Command(resume=manual_input), config)
+        result = answer_card(graph, graph.invoke(Command(resume=manual_input), config), config)
     assert result["trace"] == [
         "input_guard",
         "rewrite",
@@ -419,6 +437,7 @@ def test_picker_allows_manual_owned_order_outside_recent_list(
         "refund_load",
         "refund_retrieve",
         "refund_decide",
+        "refund_confirm",
         "refund_act",
         "output_guard",
     ]
@@ -567,7 +586,7 @@ def test_write_guard_holds_when_the_pending_read_was_stale(seeded: Any, monkeypa
     main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
     with deps(settings, service, main) as graph_deps:
         result = invoke(build_graph(graph_deps), "Refund ORD-000001", thread="racing-chat")
-    assert result["trace"][-3:] == ["refund_decide", "handoff", "output_guard"]
+    assert result["trace"][-3:] == ["refund_confirm", "handoff", "output_guard"]
     assert result["handoff"].reason.value == "policy_requires_human"
     assert result.get("refund_request") is None
     with service.repository.connection() as connection:
@@ -646,6 +665,7 @@ def test_postgres_checkpoint_survives_refund_restart(postgres_database, seeded) 
             assert restored.interrupts[0].value == picker
             assert restored.values["messages"][-1].id == turn_id
             result = second.invoke(Command(resume=order.order_id), config, durability="sync")
+            result = answer_card(second, result, config, durability="sync")
             assert result["trace"] == [
                 "input_guard",
                 "rewrite",
@@ -655,6 +675,7 @@ def test_postgres_checkpoint_survives_refund_restart(postgres_database, seeded) 
                 "refund_load",
                 "refund_retrieve",
                 "refund_decide",
+                "refund_confirm",
                 "refund_act",
                 "output_guard",
             ]

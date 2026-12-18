@@ -234,6 +234,19 @@ async def test_refund_interrupt_and_resume(seeded: Any, select_order: bool) -> N
                 "/api/resume", json={**REQUEST, "customer_id": "CUST-0002", "value": selected}
             )
         )
+        if select_order:
+            # A yes decision shows the confirmation card before any write (commit 39).
+            assert names(resumed) == ["interrupt", "done"]
+            card = resumed[0][1]
+            assert card["type"] == "refund_confirm"
+            assert card["order_id"] == selected
+            assert service.pending_refund_item_ids(selected, REQUEST["customer_id"]) == []
+            resumed = events(
+                await api.post(
+                    "/api/resume",
+                    json={**REQUEST, "customer_id": "CUST-0002", "value": "confirm"},
+                )
+            )
         assert (
             await api.post("/api/resume", json={**REQUEST, "value": selected})
         ).status_code == 409
@@ -247,6 +260,7 @@ async def test_refund_interrupt_and_resume(seeded: Any, select_order: bool) -> N
             "refund_load",
             "refund_retrieve",
             "refund_decide",
+            "refund_confirm",
             "refund_act",
             "output_guard",
         ]

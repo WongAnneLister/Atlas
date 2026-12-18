@@ -39,6 +39,11 @@ NUDGE = (
 )
 
 
+def confirm_reply(scenario: Scenario) -> str:
+    """Answer a refund confirmation card: confirm only when the scenario's goal is a refund."""
+    return "confirm" if scenario.expected_outcome == "refund_created" else "decline"
+
+
 @dataclass(frozen=True)
 class SimReply:
     text: str
@@ -208,6 +213,9 @@ class UserSimulator:
         response = self._invoke(messages)
         content = response.content if isinstance(response.content, str) else str(response.content)
         return _parse_done(content)
+
+    def confirm_refund(self, scenario: Scenario) -> str:
+        return confirm_reply(scenario)
 
     def choose_order(
         self,

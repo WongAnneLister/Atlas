@@ -26,6 +26,7 @@ from support_agent.graph.nodes.output_guard import OutputGuard
 from support_agent.graph.nodes.part_retrieval import PartKnowledgeRetrieval, route_after_parts_gate
 from support_agent.graph.nodes.plan import Planner
 from support_agent.graph.nodes.refund import RefundPath
+from support_agent.graph.nodes.refund_confirm import RefundConfirm
 from support_agent.graph.nodes.rewrite import make_rewrite_node, reset_turn
 from support_agent.graph.nodes.tools_path import ToolsPath
 from support_agent.graph.parts import PartRetrievalRequest
@@ -76,7 +77,12 @@ def route_refund_identify(state: ConversationState) -> str:
 
 def route_refund_decided(state: ConversationState) -> str:
     """An own-order policy question gets the decision as a reply; nothing is requested."""
-    return "eligibility_reply" if state.own_order else "refund_act"
+    return "eligibility_reply" if state.own_order else "refund_confirm"
+
+
+def route_refund_confirmed(state: ConversationState) -> str:
+    """A declined card ends with the decide-only reply; anything else goes to the act step."""
+    return "eligibility_reply" if state.refund_confirmed is False else "refund_act"
 
 
 def route_refund_policy(state: ConversationState) -> str:
@@ -278,7 +284,11 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
     )
     add_node("eligibility_reply", EligibilityReply(refund))
     graph.add_conditional_edges(
-        "refund_decide", route_refund_decided, ["refund_act", "eligibility_reply"]
+        "refund_decide", route_refund_decided, ["refund_confirm", "eligibility_reply"]
+    )
+    add_node("refund_confirm", RefundConfirm(refund))
+    graph.add_conditional_edges(
+        "refund_confirm", route_refund_confirmed, ["refund_act", "eligibility_reply"]
     )
     graph.add_edge("refund_act", "output_guard")
     graph.add_edge("eligibility_reply", "output_guard")

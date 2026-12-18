@@ -18,7 +18,7 @@ from support_agent.graph.nodes.rewrite import reset_turn
 from support_agent.graph.state import ConversationState
 from support_agent.orders.service import OrderService
 from test_graph import StructuredFake
-from test_refund_flow import DecisionFake, FixedRetriever, yes_decision
+from test_refund_flow import DecisionFake, FixedRetriever, answer_card, yes_decision
 
 ELIGIBILITY_TRACE = [
     "input_guard",
@@ -167,10 +167,12 @@ def test_own_order_flag_on_an_operational_intent_is_ignored(seeded: Any) -> None
     main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
     fast = classifier(Intent.REFUND_REQUEST)
     with make_deps(settings, service, main, fast) as deps:
-        result = ask(build_graph(deps), "I want a refund for ORD-000001")
+        graph = build_graph(deps)
+        result = ask(graph, "I want a refund for ORD-000001")
+        result = answer_card(graph, result, {"configurable": {"thread_id": "own-order"}})
     assert result["own_order"] is False
     assert fast.own_orders == [True]  # the check never ran
-    assert result["trace"][-2:] == ["refund_act", "output_guard"]
+    assert result["trace"][-3:] == ["refund_confirm", "refund_act", "output_guard"]
     assert result["refund_request"]["order_id"] == "ORD-000001"
 
 

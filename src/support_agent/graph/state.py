@@ -98,6 +98,8 @@ class ConversationState(BaseModel):
     refund_policy_query: str = ""
     refund_decision: dict[str, Any] | None = None
     refund_request: dict[str, Any] | None = None
+    # The customer's answer to the refund confirmation card; None when no card was shown.
+    refund_confirmed: bool | None = None
     handoff: HandoffPayload | None = None
     tool_errors: int = Field(default=0, ge=0)
     consecutive_tool_errors: int = Field(default=0, ge=0)

@@ -242,6 +242,7 @@ refund:
   policy_query: store_faq      # was order_fields; see eval/reports/refund_policy.md
   policy_store: generic        # the mock orders are sold by the generic store (USD)
   store_label: generic store   # must match retrieval.store_scope.stores.generic.query_pattern
+  confirm_before_request: true # 39: refund requests wait for the customer's yes; see eval/reports/refund_confirm.md
   decision_version: v5         # 38: v4 with a non-colliding example reason; was v4, before that v3 (12f rule: eval/runs/refund-v4-12f/decisions.md); see eval/reports/refund_v4_dev.md
 
 intent:

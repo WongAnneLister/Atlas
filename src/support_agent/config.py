@@ -290,6 +290,10 @@ class RefundSettings(BaseModel):
     # v4 example matched real 11-day orders word for word, so the output guard blocked those
     # replies as a prompt leak (38). See eval/reports/refund_decisions.md.
     decision_version: Literal["v1", "v2", "v3", "v4", "v5"] = "v1"
+    # Ask the customer to confirm before a refund request is created (39). A request-like
+    # question ("could I ... get my money back?") can be classed as a refund request, so the
+    # write waits for an explicit yes. See eval/reports/refund_confirm.md.
+    confirm_before_request: bool = False
 
 
 class EvalStatsSettings(BaseModel):

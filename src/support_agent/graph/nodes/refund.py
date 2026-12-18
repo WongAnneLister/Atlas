@@ -325,6 +325,9 @@ class RefundPath:
             }
         if not state.refund_order_id or not state.customer_id:
             return self._handoff(state, HandoffReason.ORDER_NOT_FOUND)
+        if self.deps.settings.refund.confirm_before_request and state.refund_confirmed is not True:
+            # The graph routes here only after a confirm; never write without one.
+            return self._handoff(state, HandoffReason.POLICY_REQUIRES_HUMAN)
         turn_id = turn_message_id(state.messages)
         key = action_key(current_graph_config(), turn_id, "refund_request")
         if key is None:

@@ -11,7 +11,7 @@ from langchain_core.runnables import RunnableLambda
 from support_agent.graph.handoff import HandoffPayload, HandoffReason, make_handoff
 from support_agent.graph.postgres import checkpoint_serializer
 from support_agent.graph.state import ConversationState
-from test_refund_flow import DecisionFake, deps, yes_decision
+from test_refund_flow import DecisionFake, answer_card, deps, yes_decision
 
 
 def legacy_request_id(customer_id: str, order_id: str, turn_id: str) -> str:
@@ -63,14 +63,17 @@ def test_graph_replay_upgrades_a_legacy_sqlite_row_without_replacing_it(seeded) 
     with deps(
         settings, service, DecisionFake(responses=["unused"], decisions=[decision])
     ) as graph_deps:
-        result = build_graph(graph_deps).invoke(
+        graph = build_graph(graph_deps)
+        config = {"configurable": {"thread_id": "legacy"}}
+        result = graph.invoke(
             {
                 "messages": [HumanMessage(content="Refund ORD-000001", id=turn_id)],
                 "customer_id": order.customer_id,
             },
-            {"configurable": {"thread_id": "legacy"}},
+            config,
         )
-    assert result["trace"][-3:] == ["refund_decide", "refund_act", "output_guard"]
+        result = answer_card(graph, result, config)
+    assert result["trace"][-3:] == ["refund_confirm", "refund_act", "output_guard"]
     assert result["refund_request"]["request_id"] == request_id
     with service.repository.connection() as connection:
         key = connection.exec_driver_sql("SELECT idempotency_key FROM refund_requests").scalar_one()
@@ -90,14 +93,17 @@ def test_same_turn_id_in_two_conversations_keeps_refund_requests_separate(seeded
         with deps(
             settings, service, DecisionFake(responses=["unused"], decisions=[decision])
         ) as graph_deps:
-            result = build_graph(graph_deps).invoke(
+            graph = build_graph(graph_deps)
+            config = {"configurable": {"thread_id": thread_id}}
+            result = graph.invoke(
                 {
                     "messages": [HumanMessage(content="Refund ORD-000004", id="same-turn-id")],
                     "customer_id": order.customer_id,
                 },
-                {"configurable": {"thread_id": thread_id}},
+                config,
             )
-        assert result["trace"][-3:] == ["refund_decide", "refund_act", "output_guard"]
+            result = answer_card(graph, result, config)
+        assert result["trace"][-3:] == ["refund_confirm", "refund_act", "output_guard"]
         ids.append(result["refund_request"]["request_id"])
     assert ids[0] != ids[1]
     with service.repository.connection() as connection:

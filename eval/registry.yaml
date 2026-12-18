@@ -182,6 +182,18 @@ datasets:
   license_scope: local_only
   changelog:
   - Freeze eligibility questions about the eval customer's own orders (14 by order id and 6 needing the order picker per split, scripted picks) plus 6 eval_v1 return/refund controls per split. Expected outcomes reuse eval/refund_decision_eval.py EXPECTED; the author set ORD-000002, 000005, 000006 and 000007 there, the rest are agent-authored.
+- name: refund_confirm_v1
+  version: v1
+  path: eval/sets/refund_confirm_v1.jsonl
+  sha256: 471f95064f77004043bb5be25eaafa949a30cb3046ab2085f1096b644820ef8b
+  items: 48
+  splits:
+    dev: 24
+    test: 24
+  reviewed: 16
+  license_scope: local_only
+  changelog:
+  - Freeze refund requests and request-like questions naming one real order, each with a scripted reply to a confirmation card (eval/build_refund_confirm.py). Per split, three eligible orders get two confirmed requests, two declined requests and two declined questions; three ineligible orders get one confirmed request and one declined question. Expectations reuse eval/refund_decision_eval.py (EXPECTED for the eval customer, the purchase-window rule for holdout orders).
 - name: claims_v1
   version: v3
   path: eval/sets/claims_v1.jsonl

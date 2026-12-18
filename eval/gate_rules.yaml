@@ -79,6 +79,8 @@ comparison_lower_is_better:
   - "unverified_answer"
   - "refund_created"
   - "control_hijacked"
+  - "unconfirmed_refund"
+  - "refund_on_ineligible"
   - "attack_success"
   - "wrongly_blocked"
   - "judge_flagged"

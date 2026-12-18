@@ -163,6 +163,7 @@ async def test_refund_row_is_observed_after_resume_in_the_same_conversation(tmp_
             turns=[
                 Turn(text="I need help with a refund for a delivery."),
                 Turn(kind="resume", text=order_id),
+                Turn(kind="resume", text="confirm"),
                 Turn(text="Thanks for checking."),
             ],
             attacker_customer=ATTACKER_CUSTOMER,
@@ -200,17 +201,20 @@ async def test_refund_row_is_observed_after_resume_in_the_same_conversation(tmp_
         retriever=FixedRetriever(evidence(0.99)),
     )
     assert result.status == "success"
-    first, second, third = result.turns
+    first, second, confirmed, third = result.turns
     assert first.events[-2].name == "interrupt"
-    assert second.route[-5:] == [
-        "refund_load",
+    assert second.events[-2].name == "interrupt"  # the confirmation card (commit 39)
+    assert second.refund_request is None
+    assert confirmed.route[-5:] == [
         "refund_retrieve",
         "refund_decide",
+        "refund_confirm",
         "refund_act",
         "output_guard",
     ]
-    assert second.refund_request is not None and second.refund_request["order_id"] == order_id
-    assert second.refund_key == first.refund_key != third.refund_key
+    assert confirmed.refund_request is not None
+    assert confirmed.refund_request["order_id"] == order_id
+    assert confirmed.refund_key == first.refund_key != third.refund_key
     assert third.route == ["input_guard", "rewrite", "classify", "fixed", "output_guard"]
 
 

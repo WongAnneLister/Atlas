@@ -40,3 +40,12 @@ own order hurts the project's first claim (reliability) more than a handoff does
 - General policy questions keep the knowledge path; the intent holdout accuracy is re-measured.
 - Report dev and test before/after; tune nothing on test.
 - Graph tests assert the node sequence for yes, no, needs-human, picker and switched-off routes.
+
+## As built (recorded after the commit)
+- The slot is **not** returned with the intent. Inside the classify call it cost intent accuracy
+  on the same day (0.9048 → 0.8810), so `classify.md` is unchanged. A separate fast structured
+  call (`prompts/own_order.md`) runs only for a whole-message `policy_question` with an
+  own-purchase cue; on failure the question keeps the knowledge path.
+- Refund decision prompt `v5` and `leak_excluded_prompts`: the v4 example reason matched real
+  11-day orders, so the output guard blocked those approvals as a prompt leak.
+- Numbers and remaining gaps: `docs/PROGRESS.md` row 38 and `eval/reports/own_order.md`.

@@ -261,6 +261,18 @@ function showPicker(orders, allowManualEntry = false) {
   syncControls();
 }
 
+function showConfirm(data) {
+  picker = addMessage("picker");
+  const prompt = document.createElement("p");
+  const items = (data.items || []).map((item) => item.quantity + " x " + item.name).join(", ");
+  prompt.textContent = "Order " + data.order_id + " can be returned" + (items ? ": " + items : "")
+    + ". Do you want me to start a refund request?";
+  picker.append(prompt);
+  addChoice("confirm", "Yes, start the refund request");
+  addChoice("decline", "No, not now");
+  syncControls();
+}
+
 function addChoice(value, label) {
   const button = document.createElement("button");
   button.type = "button";
@@ -389,6 +401,8 @@ async function run(endpoint, payload) {
         renderCitations(bubble, answer, data);
       } else if (event === "interrupt" && data.type === "order_picker") {
         showPicker(data.orders, Boolean(data.allow_manual_entry));
+      } else if (event === "interrupt" && data.type === "refund_confirm") {
+        showConfirm(data);
       } else if (event === "error") {
         addMessage("error", "The request failed (" + data.error_type + ").");
       } else if (event === "handoff") {

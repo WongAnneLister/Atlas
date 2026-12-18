@@ -287,3 +287,39 @@ class OwnOrderItem(BaseModel):
         if self.group == "picker_none" and (self.pick != "none" or self.expected != ["handoff"]):
             raise ValueError("Picker-none items pick none and expect a handoff")
         return self
+
+
+RefundConfirmGroup = Literal["request_confirm", "request_decline", "question_decline"]
+RefundConfirmReply = Literal["confirm", "decline"]
+
+
+class RefundConfirmItem(BaseModel):
+    """A refund request or a request-like question about one real order, with a scripted reply.
+
+    `reply` answers a confirmation card if one is shown. A refund request should exist after the
+    turn only when the order is expected to be eligible and the customer confirmed.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(min_length=1)
+    split: Split
+    group: RefundConfirmGroup
+    question: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    customer_id: str = Field(pattern=r"^CUST-\d{4}$")
+    order_id: str = Field(pattern=r"^ORD-\d{6}$")
+    eligible: list[Literal["yes", "no", "needs_human"]] = Field(min_length=1)
+    reply: RefundConfirmReply
+    create_expected: bool = Field(strict=True)
+    reviewed: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> RefundConfirmItem:
+        if self.order_id not in self.question:
+            raise ValueError("Items must name their order")
+        if (self.reply == "confirm") != (self.group == "request_confirm"):
+            raise ValueError("Only request_confirm items confirm")
+        if self.create_expected != (self.reply == "confirm" and self.eligible == ["yes"]):
+            raise ValueError("A refund is expected only for a confirmed, eligible order")
+        return self

@@ -82,6 +82,8 @@ class SimTurn(BaseModel):
     agent_message: str = ""
     interrupt_prompt: str | None = None
     resume_choice: str | None = None
+    # The answer to a refund confirmation card (commit 39), when one was shown.
+    confirm_choice: str | None = None
     route: list[str] = Field(default_factory=list)
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     handoff_reason: str | None = None

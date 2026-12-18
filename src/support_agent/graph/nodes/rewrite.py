@@ -67,6 +67,7 @@ def reset_turn() -> dict[str, Any]:
         "refund_policy_query": "",
         "refund_decision": None,
         "refund_request": None,
+        "refund_confirmed": None,
         "handoff": None,
         "handoff_delivery_failed": False,
         "tool_errors": 0,
