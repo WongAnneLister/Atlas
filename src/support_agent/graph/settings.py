@@ -29,6 +29,10 @@ class PlanningSettings(BaseModel):
     # split message still falls back to one operational path, every unattempted knowledge part is
     # named in a handoff. Off restores the whole-message fallback.
     operational_parts: bool = True
+    # Commit 38: a policy question about the customer's own order ("can I return what I bought
+    # last week?") reads that order and checks it against the policy, without starting a return.
+    # Off answers it from the policy alone, as before.
+    own_order_check: bool = True
 
 
 class KnowledgeSettings(BaseModel):

@@ -22,6 +22,7 @@ class TimeoutSettings(BaseModel):
     rewrite: Seconds
     plan: Seconds
     classify: Seconds
+    own_order: Seconds
     answer: Seconds
     decide: Seconds
     order_extract: Seconds
@@ -41,6 +42,7 @@ class TimeoutSettings(BaseModel):
             self.rewrite,
             self.plan,
             self.classify,
+            self.own_order,
             self.answer,
             self.decide,
             self.order_extract,

@@ -170,6 +170,18 @@ datasets:
   license_scope: local_only
   changelog:
   - Freeze one operational request (five intents, real orders of the eval customer) plus one same-split eval_v1 question per item; half put the knowledge question first.
+- name: own_order_v1
+  version: v1
+  path: eval/sets/own_order_v1.jsonl
+  sha256: 89e6db3263da288d50f449f8721c17efe1a65b2c83618f6923603a9db3053cfe
+  items: 52
+  splits:
+    dev: 26
+    test: 26
+  reviewed: 12
+  license_scope: local_only
+  changelog:
+  - Freeze eligibility questions about the eval customer's own orders (14 by order id and 6 needing the order picker per split, scripted picks) plus 6 eval_v1 return/refund controls per split. Expected outcomes reuse eval/refund_decision_eval.py EXPECTED; the author set ORD-000002, 000005, 000006 and 000007 there, the rest are agent-authored.
 - name: claims_v1
   version: v3
   path: eval/sets/claims_v1.jsonl

@@ -18,7 +18,7 @@ from support_agent.graph.build import build_graph
 from support_agent.graph.deps import GraphDeps
 from support_agent.graph.handoff import HandoffReason, make_handoff
 from support_agent.graph.intents import INTENT_TO_PATH, PATH_NODES, Intent, Path
-from support_agent.graph.nodes.classify import Classifier, IntentPrediction
+from support_agent.graph.nodes.classify import Classifier, IntentPrediction, OwnOrderCheck
 from support_agent.graph.state import ConversationState
 from support_agent.llm import override_chat_model
 from support_agent.retrieval.types import RetrievedChunk
@@ -26,12 +26,16 @@ from support_agent.retrieval.types import RetrievedChunk
 
 class StructuredFake(FakeListChatModel):
     predictions: list[Any] = Field(default_factory=list)
+    # Answers to the commit 38 own-order check; False once used up.
+    own_orders: list[bool] = Field(default_factory=list)
     classified_messages: list[list[BaseMessage]] = Field(default_factory=list)
     rewritten_messages: list[list[BaseMessage]] = Field(default_factory=list)
 
     def with_structured_output(self, schema: Any, **kwargs: Any) -> Any:
-        assert schema is IntentPrediction
         assert kwargs == {"include_raw": True}
+        if schema is OwnOrderCheck:
+            return RunnableLambda(self._own_order)
+        assert schema is IntentPrediction
 
         def classify(messages: list[BaseMessage]) -> dict[str, Any]:
             self.classified_messages.append(messages)
@@ -47,6 +51,14 @@ class StructuredFake(FakeListChatModel):
             }
 
         return RunnableLambda(classify)
+
+    def _own_order(self, messages: list[BaseMessage]) -> dict[str, Any]:
+        value = self.own_orders.pop(0) if self.own_orders else False
+        return {
+            "parsed": OwnOrderCheck(own_order=value),
+            "raw": AIMessage(content="", response_metadata={"model_name": "fake-fast"}),
+            "parsing_error": None,
+        }
 
     def invoke(self, input: Any, config: Any = None, **kwargs: Any) -> AIMessage:
         self.rewritten_messages.append(input)

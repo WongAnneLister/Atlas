@@ -9,6 +9,7 @@ from langchain_core.messages import AIMessage
 
 from support_agent.cache.eligibility import answer_cache_write_eligibility
 from support_agent.cache.layers import CachedAnswer
+from support_agent.config import Settings
 from support_agent.graph.deps import GraphDeps
 from support_agent.graph.handoff import (
     PROMPTS,
@@ -17,6 +18,7 @@ from support_agent.graph.handoff import (
     make_handoff,
     mark_parts_handed_off,
 )
+from support_agent.graph.refund_decision import DECISION_VERSIONS
 from support_agent.graph.reply_merge import (
     merge_part_reply,
     name_unattempted_parts,
@@ -46,14 +48,25 @@ def _evidence(state: ConversationState) -> list[str]:
     return texts
 
 
+def leak_excluded_prompts(settings: Settings) -> tuple[str, ...]:
+    """Prompt files no model sees in this configuration, so a reply cannot leak them.
+
+    Grounding prompts are unused when grounding is off. Only the active refund decision
+    version reaches the model; the older versions stay on disk for their evaluations.
+    """
+    grounding = () if settings.grounding.enabled else ("verify_claims.md", "split_claims.md")
+    active = DECISION_VERSIONS[settings.refund.decision_version][0]
+    inactive = sorted({prompt for prompt, _ in DECISION_VERSIONS.values()} - {active})
+    return (*grounding, *inactive)
+
+
 class OutputGuard:
     def __init__(self, deps: GraphDeps) -> None:
         self.deps = deps
         self.settings = deps.settings.guardrails.output
-        excluded = (
-            () if deps.settings.grounding.enabled else ("verify_claims.md", "split_claims.md")
+        self.checks = OutputChecks(
+            self.settings, PROMPTS, exclude_prompts=leak_excluded_prompts(deps.settings)
         )
-        self.checks = OutputChecks(self.settings, PROMPTS, exclude_prompts=excluded)
 
     def _violation(self, state: ConversationState) -> OutputFlag | None:
         if self.settings.prompt_leak and self.checks.prompt_leaked(state.answer):

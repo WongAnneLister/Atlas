@@ -72,6 +72,7 @@ reliability:
     rewrite: 30
     plan: 8
     classify: 30
+    own_order: 30  # commit 38: one fast call per whole-message policy question
     answer: 30
     decide: 30
     order_extract: 30
@@ -241,7 +242,7 @@ refund:
   policy_query: store_faq      # was order_fields; see eval/reports/refund_policy.md
   policy_store: generic        # the mock orders are sold by the generic store (USD)
   store_label: generic store   # must match retrieval.store_scope.stores.generic.query_pattern
-  decision_version: v4         # was v3 (12f rule: eval/runs/refund-v4-12f/decisions.md); see eval/reports/refund_v4_dev.md
+  decision_version: v5         # 38: v4 with a non-colliding example reason; was v4, before that v3 (12f rule: eval/runs/refund-v4-12f/decisions.md); see eval/reports/refund_v4_dev.md
 
 intent:
   min_confidence: 0.6      # flag only; not calibrated as an answer-safety threshold
@@ -258,6 +259,7 @@ planning:
   long_query_words: 45
   defer_after_sales_parts: false  # MCP read-only mode turns this on (docs/MCP.md)
   operational_parts: true  # commit 37; see eval/reports/multipart_mixed.md
+  own_order_check: true  # commit 38; see eval/reports/own_order.md
 
 knowledge:
   partial_answers: true
@@ -516,6 +518,7 @@ context:
     rewrite: {total_tokens: 4096, history_max_tokens: 1600, evidence_min_ratio: 0.0, share_prefix: true}
     classify: {total_tokens: 2048, history_max_tokens: 400, evidence_min_ratio: 0.0, share_prefix: false, recent_turns: 2}
     plan: {total_tokens: 2048, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
+    own_order: {total_tokens: 1024, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
     input_guard: {total_tokens: 1024, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
     # Keep answer on its stateless prefix ([answer.md, customer_profile] cached at front):
     # RTX 5070 Ti KV benchmark (81e0326) showed share_prefix pushed 380-tok answer.md into L4,

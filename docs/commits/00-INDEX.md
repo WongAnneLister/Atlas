@@ -66,6 +66,7 @@ Context → Read first → Task → Requirements → Tests → Out of scope → 
 | 34 | [34-deploy-readme-v2.md](34-deploy-readme-v2.md) | 公网部署 + 花费上限 + 发布流程 + README v2 | 运维 | 全部 |
 | 36 | [36-mcp-server.md](36-mcp-server.md) | 只读 MCP server：别的 agent 通过 MCP 调 Atlas，知识回答仍必须过完整的图和 gate | Agent | 21, 31, 34 |
 | 37 | [37-mixed-operational-parts.md](37-mixed-operational-parts.md) | 混合问题：一个订单/退款/投诉段 + 知识段各走各的路径再合并；先建混合题评测，不再悄悄丢问题 | 路由 | 16, 24, 36 |
+| 38 | [38-own-order-eligibility.md](38-own-order-eligibility.md) | “我的订单能不能退”：政策问题带 own_order 槽位时先读订单再判断，只给结论不建退款单；先建本人订单评测 | 路由 | 16, 24, 37 |
 | ✅ | **检查点 5** | v2 上线 | | |
 
 按你专攻的四块看：

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path as FilePath
 from typing import Any
 
@@ -21,11 +22,25 @@ logger = logging.getLogger(__name__)
 # Paths that act on the customer's account rather than answer from the knowledge base.
 OPERATIONAL_PATHS = frozenset({Path.TOOLS, Path.AFTER_SALES, Path.COMPLAINT})
 PROMPT_PATH = FilePath(__file__).resolve().parents[1] / "prompts" / "classify.md"
+OWN_ORDER_PROMPT = PROMPT_PATH.with_name("own_order.md")
+# Cheap cue before the own-order model call: an order id, or the customer's own purchase
+# ("I bought", "my last order", "我上周买的"). Questions without a cue keep the knowledge path.
+OWN_PURCHASE_CUE = re.compile(
+    r"\bORD[- ]?\d{6}\b"
+    r"|\b(?:I|we)(?:'ve| have)?\s+(?:just\s+)?(?:bought|ordered|purchased|received|got)\b"
+    r"|\b(?:my|our)\s+(?:\w+\s+){0,2}(?:order|purchase|parcel|package|delivery)s?\b"
+    r"|我.{0,8}(?:买|订|购|收到)",
+    re.IGNORECASE,
+)
 
 
 class IntentPrediction(BaseModel):
     intent: Intent
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class OwnOrderCheck(BaseModel):
+    own_order: bool
 
 
 class ClassificationOutcome(IntentPrediction):
@@ -46,6 +61,7 @@ class Classifier:
         self.models = models
         self.settings = settings
         self.prompt = PROMPT_PATH.read_text(encoding="utf-8")
+        self.own_order_prompt = OWN_ORDER_PROMPT.read_text(encoding="utf-8")
 
     def classify(self, query: str) -> ClassificationOutcome:
         model_name: str | None = None
@@ -101,6 +117,7 @@ class Classifier:
         return {
             "parts": parts,
             "operational_part": operational,
+            "own_order": part_route is None and self._own_order(outcome, state.rewritten_query),
             "route_source": "parts" if part_route is not None else "whole",
             "intent": outcome.intent,
             "intent_confidence": outcome.confidence,
@@ -112,6 +129,38 @@ class Classifier:
             "classifier_model": outcome.model_name,
             "trace": [*state.trace, "classify"],
         }
+
+    def _own_order(self, outcome: ClassificationOutcome, query: str) -> bool:
+        """A whole-message policy question about the customer's own order (commit 38).
+
+        A separate call, so the intent prompt and its measured accuracy stay unchanged.
+        On failure the question keeps the knowledge path, as before this commit.
+        """
+        if (
+            not self.settings.planning.own_order_check
+            or outcome.parse_failed
+            or outcome.intent != Intent.POLICY_QUESTION
+            or not OWN_PURCHASE_CUE.search(query)
+        ):
+            return False
+        try:
+            if self.models is not None:
+                built = self.models.context_builder().build(
+                    "own_order", task_prompt=self.own_order_prompt, user_text=query
+                )
+                parsed, _ = self.models.structured("own_order", "fast", OwnOrderCheck, built)
+            else:
+                if self.model is None:
+                    return False
+                messages = [SystemMessage(content=self.own_order_prompt), HumanMessage(query)]
+                response = self.model.with_structured_output(
+                    OwnOrderCheck, include_raw=True
+                ).invoke(messages)
+                parsed = parse_response(OwnOrderCheck, response)
+        except Exception as error:
+            logger.warning("Own-order check failed: %s", type(error).__name__)
+            return False
+        return parsed.value.own_order
 
     def _defers(self, outcome: ClassificationOutcome) -> bool:
         return (

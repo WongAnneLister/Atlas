@@ -54,6 +54,8 @@ class ConversationState(BaseModel):
     route_source: Literal["whole", "parts"] = "whole"
     parts: list[QueryPart] = Field(default_factory=list)
     operational_part: QueryPart | None = None
+    # A policy question about the customer's own order: checked against that order, decide-only.
+    own_order: bool = False
     part_reply: PartReply | None = None
     part_retrievals: Annotated[list[PartRetrievalResult], add] = Field(default_factory=list)
     intent_low_confidence: bool = False

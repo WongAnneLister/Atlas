@@ -286,8 +286,10 @@ class RefundSettings(BaseModel):
     # "v3": the v2 schema with refund_decide_v3.md (purchase-date windows, no "no"
     # without a rule that excludes the order). "v4": v3 plus a rule that a source covers
     # orders placed inside its validity dates, even when today is later (12f).
-    # See eval/reports/refund_decisions.md.
-    decision_version: Literal["v1", "v2", "v3", "v4"] = "v1"
+    # "v5": v4 whose example reason uses numbers no fixture order or store window has; the
+    # v4 example matched real 11-day orders word for word, so the output guard blocked those
+    # replies as a prompt leak (38). See eval/reports/refund_decisions.md.
+    decision_version: Literal["v1", "v2", "v3", "v4", "v5"] = "v1"
 
 
 class EvalStatsSettings(BaseModel):

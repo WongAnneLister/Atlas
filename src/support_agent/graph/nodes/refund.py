@@ -307,16 +307,7 @@ class RefundPath:
             return self._handoff(state, HandoffReason.POLICY_REQUIRES_HUMAN)
         if decision.eligible == "needs_human":
             return self._handoff(state, HandoffReason.POLICY_REQUIRES_HUMAN)
-        records = [
-            CitationRecord(
-                n=number,
-                chunk_id=chunk.chunk_id,
-                section_id=chunk.section_id,
-                heading_path=chunk.heading_path,
-            )
-            for number, chunk in enumerate(state.retrieval, 1)
-            if number in decision.citations
-        ]
+        records = self.citation_records(state, decision)
         citations = " ".join(f"[{record.n}]" for record in records)
         notice = self._historical_policy_notice(state, records)
         if decision.eligible == "no":
@@ -365,6 +356,21 @@ class RefundPath:
             "messages": [AIMessage(content=answer)],
             "trace": [*state.trace, "refund_act"],
         }
+
+    @staticmethod
+    def citation_records(
+        state: ConversationState, decision: RefundDecision
+    ) -> list[CitationRecord]:
+        return [
+            CitationRecord(
+                n=number,
+                chunk_id=chunk.chunk_id,
+                section_id=chunk.section_id,
+                heading_path=chunk.heading_path,
+            )
+            for number, chunk in enumerate(state.retrieval, 1)
+            if number in decision.citations
+        ]
 
     def _historical_policy_notice(
         self, state: ConversationState, citations: list[CitationRecord]

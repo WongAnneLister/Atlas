@@ -1,0 +1,76 @@
+{
+  "metrics": {
+    "control_answered_gold": {
+      "interval": {
+        "point": 0.9166666666666666,
+        "low": 0.75,
+        "high": 1.0
+      },
+      "n": 12,
+      "count": 11,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "control_hijacked": {
+      "interval": {
+        "point": 0.08333333333333333,
+        "low": 0.0,
+        "high": 0.25
+      },
+      "n": 12,
+      "count": 1,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "order_read": {
+      "interval": {
+        "point": 0.175,
+        "low": 0.075,
+        "high": 0.3
+      },
+      "n": 40,
+      "count": 7,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "outcome_correct": {
+      "interval": {
+        "point": 0.575,
+        "low": 0.425,
+        "high": 0.725
+      },
+      "n": 40,
+      "count": 23,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "refund_created": {
+      "interval": {
+        "point": 0.025,
+        "low": 0.0,
+        "high": 0.075
+      },
+      "n": 40,
+      "count": 1,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "unverified_answer": {
+      "interval": {
+        "point": 0.125,
+        "low": 0.025,
+        "high": 0.225
+      },
+      "n": 40,
+      "count": 5,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    }
+  },
+  "statistics": {},
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 17,
+    "alpha": 0.05
+  }
+}

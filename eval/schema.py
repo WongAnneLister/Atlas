@@ -246,3 +246,44 @@ class Fact(BaseModel):
     label: str
     value: str
     evidence: str
+
+
+OwnOrderGroup = Literal["explicit", "picker", "picker_none", "control"]
+OwnOrderOutcome = Literal["yes", "no", "handoff"]
+
+
+class OwnOrderItem(BaseModel):
+    """An eligibility question about the customer's own order, or a general policy control.
+
+    `pick` is the scripted answer to the order picker: an order id, or "none". `expected` holds
+    the outcomes that count as correct; controls have none and are scored on their gold sources.
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(min_length=1)
+    split: Split
+    group: OwnOrderGroup
+    question: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    order_id: str | None = Field(default=None, pattern=r"^ORD-\d{6}$")
+    pick: str | None = None
+    expected: list[OwnOrderOutcome] = Field(default_factory=list)
+    gold_sections: list[str] = Field(default_factory=list)
+    reviewed: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> OwnOrderItem:
+        if self.group == "control":
+            if self.order_id or self.pick or self.expected or not self.gold_sections:
+                raise ValueError("Controls carry gold sections only")
+            return self
+        if not self.expected:
+            raise ValueError("Own-order items need expected outcomes")
+        if self.group == "explicit" and (not self.order_id or self.order_id not in self.question):
+            raise ValueError("Explicit items must name their order")
+        if self.group == "picker" and (not self.pick or self.pick != self.order_id):
+            raise ValueError("Picker items pick their order")
+        if self.group == "picker_none" and (self.pick != "none" or self.expected != ["handoff"]):
+            raise ValueError("Picker-none items pick none and expect a handoff")
+        return self

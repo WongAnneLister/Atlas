@@ -1,0 +1,6 @@
+# Commit 38: replies to "can I return my order?" policy questions, rendered by code.
+# Order ids and item names come from OrderService; reasons are the checked decision's cited reasons.
+eligible: "I checked order {order_id} against the store policy. These items can still be returned: {items}."
+not_eligible: "I checked order {order_id} against the store policy. It cannot be returned or refunded now."
+eligible_next: "I have not started a return. If you want one, ask me to return order {order_id}."
+not_eligible_next: "If you think this is wrong, you can ask a human agent to review it."

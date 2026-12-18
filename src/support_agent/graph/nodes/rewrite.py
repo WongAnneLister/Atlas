@@ -36,6 +36,7 @@ def reset_turn() -> dict[str, Any]:
         "route_source": "whole",
         "parts": [],
         "operational_part": None,
+        "own_order": False,
         "part_reply": None,
         "part_retrievals": Overwrite([]),
         "intent_low_confidence": False,

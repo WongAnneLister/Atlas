@@ -374,7 +374,8 @@ async function run(endpoint, payload) {
     await readEvents(response.body, (event, data) => {
       if (activeRequest !== request) return;
       if (event === "meta") {
-        const badge = addMessage("badge", "Path " + data.path + " · " + data.intent.replaceAll("_", " "));
+        const check = data.own_order ? " · checked against your order" : "";
+        const badge = addMessage("badge", "Path " + data.path + " · " + data.intent.replaceAll("_", " ") + check);
         badge.dataset.path = data.path;
         if (typing) messages.append(typing);
       } else {

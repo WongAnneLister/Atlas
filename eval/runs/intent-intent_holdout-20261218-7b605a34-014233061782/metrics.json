@@ -1,0 +1,277 @@
+{
+  "metrics": {
+    "accuracy": {
+      "interval": {
+        "point": 0.8809523809523809,
+        "low": 0.8476190476190476,
+        "high": 0.9095238095238095
+      },
+      "n": 420,
+      "count": 370,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "chitchat_other.precision": {
+      "interval": {
+        "point": 0.7804878048780488,
+        "low": 0.6341463414634146,
+        "high": 0.9024390243902439
+      },
+      "n": 41,
+      "count": 32,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "chitchat_other.recall": {
+      "interval": {
+        "point": 0.9142857142857143,
+        "low": 0.8,
+        "high": 1.0
+      },
+      "n": 35,
+      "count": 32,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "complaint.precision": {
+      "interval": {
+        "point": 0.9230769230769231,
+        "low": 0.8205128205128205,
+        "high": 1.0
+      },
+      "n": 39,
+      "count": 36,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "complaint.recall": {
+      "interval": {
+        "point": 0.8780487804878049,
+        "low": 0.7804878048780488,
+        "high": 0.975609756097561
+      },
+      "n": 41,
+      "count": 36,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "macro_precision": {
+      "interval": {
+        "point": 0.8782208987087036,
+        "low": 0.8392025454255977,
+        "high": 0.9125732134390355
+      },
+      "n": 420,
+      "count": null,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "macro_recall": {
+      "interval": {
+        "point": 0.8720721321900561,
+        "low": 0.834956056183718,
+        "high": 0.9039101111925049
+      },
+      "n": 420,
+      "count": null,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "mean_latency_s": {
+      "interval": {
+        "point": 0.5843460368121756,
+        "low": 0.5702997168915066,
+        "high": 0.5996298549085891
+      },
+      "n": 420,
+      "count": null,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "order_status.precision": {
+      "interval": {
+        "point": 0.8787878787878788,
+        "low": 0.7575757575757576,
+        "high": 0.9696969696969697
+      },
+      "n": 33,
+      "count": 29,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "order_status.recall": {
+      "interval": {
+        "point": 0.6444444444444445,
+        "low": 0.5111111111111111,
+        "high": 0.7777777777777778
+      },
+      "n": 45,
+      "count": 29,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "parse_failure_rate": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 420,
+      "count": 0,
+      "wilson_upper": 0.00906343336818131,
+      "rule_of_three_upper": 0.007142857142857143
+    },
+    "path_accuracy": {
+      "interval": {
+        "point": 0.888095238095238,
+        "low": 0.8571428571428571,
+        "high": 0.9166666666666666
+      },
+      "n": 420,
+      "count": 373,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "policy_question.precision": {
+      "interval": {
+        "point": 0.8888888888888888,
+        "low": 0.8395061728395061,
+        "high": 0.9382716049382716
+      },
+      "n": 162,
+      "count": 144,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "policy_question.recall": {
+      "interval": {
+        "point": 0.9411764705882353,
+        "low": 0.9019607843137255,
+        "high": 0.9738562091503268
+      },
+      "n": 153,
+      "count": 144,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "product_question.precision": {
+      "interval": {
+        "point": 1.0,
+        "low": 1.0,
+        "high": 1.0
+      },
+      "n": 30,
+      "count": 30,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "product_question.recall": {
+      "interval": {
+        "point": 1.0,
+        "low": 1.0,
+        "high": 1.0
+      },
+      "n": 30,
+      "count": 30,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "refund_request.precision": {
+      "interval": {
+        "point": 0.9230769230769231,
+        "low": 0.8076923076923077,
+        "high": 1.0
+      },
+      "n": 26,
+      "count": 24,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "refund_request.recall": {
+      "interval": {
+        "point": 0.7272727272727273,
+        "low": 0.5757575757575758,
+        "high": 0.8787878787878788
+      },
+      "n": 33,
+      "count": 24,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "return_exchange.precision": {
+      "interval": {
+        "point": 0.7777777777777778,
+        "low": 0.6296296296296297,
+        "high": 0.9259259259259259
+      },
+      "n": 27,
+      "count": 21,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "return_exchange.recall": {
+      "interval": {
+        "point": 1.0,
+        "low": 1.0,
+        "high": 1.0
+      },
+      "n": 21,
+      "count": 21,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "shipping_delivery.precision": {
+      "interval": {
+        "point": 0.84,
+        "low": 0.68,
+        "high": 0.96
+      },
+      "n": 25,
+      "count": 21,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "shipping_delivery.recall": {
+      "interval": {
+        "point": 0.875,
+        "low": 0.75,
+        "high": 1.0
+      },
+      "n": 24,
+      "count": 21,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "talk_to_human.precision": {
+      "interval": {
+        "point": 0.8918918918918919,
+        "low": 0.7837837837837838,
+        "high": 0.972972972972973
+      },
+      "n": 37,
+      "count": 33,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "talk_to_human.recall": {
+      "interval": {
+        "point": 0.868421052631579,
+        "low": 0.7631578947368421,
+        "high": 0.9736842105263158
+      },
+      "n": 38,
+      "count": 33,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    }
+  },
+  "statistics": {
+    "macro_precision": "macro_precision",
+    "macro_recall": "macro_recall"
+  },
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 17,
+    "alpha": 0.05
+  }
+}

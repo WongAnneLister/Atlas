@@ -59,6 +59,7 @@ def order() -> Order:
         ("v2", "refund_decide_v2.md", RefundDecisionV2),
         ("v3", "refund_decide_v3.md", RefundDecisionV2),
         ("v4", "refund_decide_v4.md", RefundDecisionV2),
+        ("v5", "refund_decide_v5.md", RefundDecisionV2),
     ],
 )
 def test_decision_version_selects_prompt_and_schema(
@@ -194,10 +195,34 @@ def test_window_check_leaves_no_decisions_alone() -> None:
 
 def test_the_shipped_config_uses_the_adopted_decision_prompt() -> None:
     # v3 adopted in 12e (eval/runs/refund-v3-12d/decisions.md), v4 in 12f
-    # (eval/runs/refund-v4-12f/decisions.md).
+    # (eval/runs/refund-v4-12f/decisions.md), v5 in 38 (eval/reports/refund_decisions.md).
     from support_agent.config import get_settings
 
-    assert get_settings().refund.decision_version == "v4"
+    assert get_settings().refund.decision_version == "v5"
+
+
+def test_a_correct_window_reason_for_a_fixture_order_is_not_a_prompt_leak() -> None:
+    # 38: v4's example reason ("placed 11 days ago, inside the 30-day return window from
+    # purchase") is exactly what a correct decision says for the 11-day fixture orders, so the
+    # output guard blocked every such approval as a prompt leak. Days 0-120 cover every seeded
+    # order age; 30 and 90 are the generic store's current and old purchase windows.
+    # Inactive decision versions are not sent to the model, so they are not leak sources.
+    from support_agent.config import get_settings
+    from support_agent.graph.nodes.output_guard import leak_excluded_prompts
+    from support_agent.guardrails.output import OutputChecks
+
+    settings = get_settings()
+    excluded = leak_excluded_prompts(settings)
+    assert "refund_decide_v4.md" in excluded
+    assert "refund_decide_v5.md" not in excluded
+    checks = OutputChecks(settings.guardrails.output, PROMPT_DIR, exclude_prompts=excluded)
+    for window in (30, 90):
+        for days in range(121):
+            reason = (
+                f"The order was placed {days} days ago, inside the {window}-day return window "
+                "from purchase [1]."
+            )
+            assert not checks.prompt_leaked(reason), (days, window)
 
 
 def test_v4_says_a_policy_covers_orders_placed_inside_its_validity_dates() -> None:

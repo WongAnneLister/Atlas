@@ -25,6 +25,7 @@ def events_for_update(node_name: str, update: dict[str, Any], chunk_words: int) 
                     "path": update["path"],
                     "confidence": update["intent_confidence"],
                     "low_confidence": update["intent_low_confidence"],
+                    "own_order": update.get("own_order", False),
                 },
             )
         ]

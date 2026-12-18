@@ -393,6 +393,20 @@ def test_nonterminal_updates_are_ignored() -> None:
     assert events_for_update("retrieve", {"retrieval": evidence(0.99)}, 2) == []
 
 
+@pytest.mark.parametrize("own_order", [True, False])
+def test_meta_says_when_the_answer_is_checked_against_the_order(own_order: bool) -> None:
+    update = {
+        "intent": "policy_question",
+        "path": "B",
+        "intent_confidence": 0.9,
+        "intent_low_confidence": False,
+        "own_order": own_order,
+    }
+    (event,) = events_for_update("classify", update, 2)
+    assert event.name == "meta"
+    assert event.data["own_order"] is own_order
+
+
 def test_interrupt_mapping() -> None:
     picker = {"type": "order_picker", "orders": []}
     assert events_for_update("__interrupt__", picker, 2)[0].data == picker

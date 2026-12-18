@@ -16,6 +16,7 @@ from support_agent.graph.deps import GraphDeps
 from support_agent.graph.intents import INTENT_TO_PATH, PATH_NODES, Path
 from support_agent.graph.nodes.classify import Classifier
 from support_agent.graph.nodes.complaint import ComplaintPath
+from support_agent.graph.nodes.eligibility import EligibilityReply
 from support_agent.graph.nodes.fixed import fixed_reply
 from support_agent.graph.nodes.ground import GroundingPath
 from support_agent.graph.nodes.input_guard import InputGuard
@@ -39,7 +40,8 @@ def route_by_path(state: ConversationState) -> str:
     if state.path is None:
         raise ValueError("Classification must set a path before routing")
     if state.path == Path.KNOWLEDGE:
-        return "retrieve"
+        # A question about the customer's own order is checked against that order first.
+        return PATH_NODES[Path.AFTER_SALES] if state.own_order else "retrieve"
     return PATH_NODES[state.path]
 
 
@@ -70,6 +72,11 @@ def route_after_tools(state: ConversationState) -> str:
 
 def route_refund_identify(state: ConversationState) -> str:
     return "refund_load" if state.refund_order_id else "output_guard"
+
+
+def route_refund_decided(state: ConversationState) -> str:
+    """An own-order policy question gets the decision as a reply; nothing is requested."""
+    return "eligibility_reply" if state.own_order else "refund_act"
 
 
 def route_refund_policy(state: ConversationState) -> str:
@@ -269,8 +276,12 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
     graph.add_conditional_edges(
         "refund_retrieve", route_refund_policy, ["refund_decide", "output_guard"]
     )
-    graph.add_edge("refund_decide", "refund_act")
+    add_node("eligibility_reply", EligibilityReply(refund))
+    graph.add_conditional_edges(
+        "refund_decide", route_refund_decided, ["refund_act", "eligibility_reply"]
+    )
     graph.add_edge("refund_act", "output_guard")
+    graph.add_edge("eligibility_reply", "output_guard")
     for path, name in PATH_NODES.items():
         if path == Path.KNOWLEDGE:
             continue
