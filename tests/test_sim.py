@@ -309,6 +309,7 @@ def test_asgi_runner_completes_handles_interrupt_and_stops_at_max_turns(
         payloads=[
             {"intent": "policy_question", "confidence": 0.99},
             {"intent": "refund_request", "confidence": 0.99},
+            {},  # commit 41 product check: no product named
             {"intent": "policy_question", "confidence": 0.99},
             {"intent": "policy_question", "confidence": 0.99},
         ],

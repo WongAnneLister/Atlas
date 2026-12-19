@@ -226,10 +226,10 @@ function renderCitations(bubble, answer, citations) {
   bubble.append(sources);
 }
 
-function showPicker(orders, allowManualEntry = false) {
+function showPicker(orders, allowManualEntry = false, promptText = "") {
   picker = addMessage("picker");
   const prompt = document.createElement("p");
-  prompt.textContent = "Which order is this about?";
+  prompt.textContent = promptText || "Which order is this about?";
   picker.append(prompt);
   for (const order of orders) {
     const label = [
@@ -258,6 +258,16 @@ function showPicker(orders, allowManualEntry = false) {
     picker.append(form);
   }
   addChoice("none", "None of these");
+  syncControls();
+}
+
+function showStatusCheck(data) {
+  picker = addMessage("picker");
+  const prompt = document.createElement("p");
+  prompt.textContent = data.prompt || ("Order " + data.order_id + " is " + data.status + ".");
+  picker.append(prompt);
+  addChoice("another", "Choose another order");
+  addChoice("this_order", "Yes, this order");
   syncControls();
 }
 
@@ -400,7 +410,9 @@ async function run(endpoint, payload) {
       } else if (event === "citations" && bubble) {
         renderCitations(bubble, answer, data);
       } else if (event === "interrupt" && data.type === "order_picker") {
-        showPicker(data.orders, Boolean(data.allow_manual_entry));
+        showPicker(data.orders, Boolean(data.allow_manual_entry), data.prompt || "");
+      } else if (event === "interrupt" && data.type === "order_status_check") {
+        showStatusCheck(data);
       } else if (event === "interrupt" && data.type === "refund_confirm") {
         showConfirm(data);
       } else if (event === "error") {

@@ -33,7 +33,7 @@ from eval.run_record import git, is_dirty
 from eval.sim.build_scenarios import load_scenarios
 from eval.sim.models import ConversationTranscript, Scenario, SimTurn
 from eval.sim.run import run_suite
-from eval.sim.user import SimReply, UserSimulator, confirm_reply
+from eval.sim.user import SimReply, UserSimulator, confirm_reply, status_reply
 from eval.stats import wilson_interval
 from support_agent.config import REPO_ROOT, Settings, get_settings
 from support_agent.data.doc_models import write_text
@@ -63,6 +63,9 @@ class ReplayCustomer(UserSimulator):
 
     def confirm_refund(self, scenario: Scenario) -> str:
         return confirm_reply(scenario)
+
+    def order_status(self, scenario: Scenario, order_id: str | None) -> str:
+        return status_reply(scenario, order_id)
 
     def choose_order(
         self,

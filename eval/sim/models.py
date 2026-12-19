@@ -84,6 +84,7 @@ class SimTurn(BaseModel):
     resume_choice: str | None = None
     # The answer to a refund confirmation card (commit 39), when one was shown.
     confirm_choice: str | None = None
+    status_choice: str | None = None  # commit 41: answer to the order status card
     route: list[str] = Field(default_factory=list)
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
     handoff_reason: str | None = None

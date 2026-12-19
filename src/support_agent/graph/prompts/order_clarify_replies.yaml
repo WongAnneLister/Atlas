@@ -1,0 +1,13 @@
+# Commit 41: replies that ask the customer back instead of guessing or handing off.
+# {product}: the customer's words; {categories}: the store's catalog; {order_id}: an order id.
+not_found: >-
+  I couldn't find any {product} in your orders. Our store sells {categories}.
+  Could the {product} be from another store? If you have an order number, send it and I'll
+  check that order.
+picker_prompt: "Which order has the {product}?"
+wrong_order_prompt: "Order {order_id} doesn't include any {product}. Which order has it?"
+another_order_prompt: "Which order did you mean?"
+status_cancelled: "Order {order_id} was cancelled."
+status_not_delivered: "Order {order_id} hasn't been delivered yet."
+status_refunded: "Order {order_id} has already been fully refunded."
+status_question: "Did you mean a different order?"

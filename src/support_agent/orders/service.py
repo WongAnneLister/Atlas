@@ -69,6 +69,9 @@ class OrderService:
             raise ValueError("limit must be a positive integer")
         return self.repository.list_recent_orders(customer_id, effective_limit)
 
+    def product_categories(self) -> list[str]:
+        return self.repository.product_categories()
+
     def get_tracking(self, order_id: str, customer_id: str) -> Shipment | None:
         return self.repository.get_tracking(order_id, customer_id)
 

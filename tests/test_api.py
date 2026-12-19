@@ -234,6 +234,16 @@ async def test_refund_interrupt_and_resume(seeded: Any, select_order: bool) -> N
                 "/api/resume", json={**REQUEST, "customer_id": "CUST-0002", "value": selected}
             )
         )
+        status_card = select_order and resumed[0][1]["type"] == "order_status_check"
+        if status_card:
+            # A picked order that is not delivered gets a status card first (commit 41).
+            assert resumed[0][1]["order_id"] == selected
+            resumed = events(
+                await api.post(
+                    "/api/resume",
+                    json={**REQUEST, "customer_id": "CUST-0002", "value": "this_order"},
+                )
+            )
         if select_order:
             # A yes decision shows the confirmation card before any write (commit 39).
             assert names(resumed) == ["interrupt", "done"]
@@ -258,6 +268,7 @@ async def test_refund_interrupt_and_resume(seeded: Any, select_order: bool) -> N
             "after_sales",
             "refund_identify",
             "refund_load",
+            *(["refund_status_check"] if status_card else []),
             "refund_retrieve",
             "refund_decide",
             "refund_confirm",

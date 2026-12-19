@@ -19,6 +19,7 @@ from support_agent.graph.deps import GraphDeps
 from support_agent.graph.handoff import HandoffReason, make_handoff
 from support_agent.graph.intents import INTENT_TO_PATH, PATH_NODES, Intent, Path
 from support_agent.graph.nodes.classify import Classifier, IntentPrediction, OwnOrderCheck
+from support_agent.graph.nodes.order_clarify import ProductMention
 from support_agent.graph.state import ConversationState
 from support_agent.llm import override_chat_model
 from support_agent.retrieval.types import RetrievedChunk
@@ -28,6 +29,8 @@ class StructuredFake(FakeListChatModel):
     predictions: list[Any] = Field(default_factory=list)
     # Answers to the commit 38 own-order check; False once used up.
     own_orders: list[bool] = Field(default_factory=list)
+    # Answers to the commit 41 product check; no product named once used up.
+    products: list[Any] = Field(default_factory=list)
     classified_messages: list[list[BaseMessage]] = Field(default_factory=list)
     rewritten_messages: list[list[BaseMessage]] = Field(default_factory=list)
 
@@ -35,6 +38,8 @@ class StructuredFake(FakeListChatModel):
         assert kwargs == {"include_raw": True}
         if schema is OwnOrderCheck:
             return RunnableLambda(self._own_order)
+        if schema is ProductMention:
+            return RunnableLambda(self._product)
         assert schema is IntentPrediction
 
         def classify(messages: list[BaseMessage]) -> dict[str, Any]:
@@ -56,6 +61,14 @@ class StructuredFake(FakeListChatModel):
         value = self.own_orders.pop(0) if self.own_orders else False
         return {
             "parsed": OwnOrderCheck(own_order=value),
+            "raw": AIMessage(content="", response_metadata={"model_name": "fake-fast"}),
+            "parsing_error": None,
+        }
+
+    def _product(self, messages: list[BaseMessage]) -> dict[str, Any]:
+        value = self.products.pop(0) if self.products else {}
+        return {
+            "parsed": ProductMention.model_validate(value),
             "raw": AIMessage(content="", response_metadata={"model_name": "fake-fast"}),
             "parsing_error": None,
         }
@@ -123,7 +136,8 @@ def test_all_intents_follow_fixed_routes_and_skip_first_rewrite(
         result = invoke(build_graph(deps), "A self-contained customer request")
     path = INTENT_TO_PATH[intent]
     if path == Path.AFTER_SALES:
-        assert result["trace"] == ["input_guard", "rewrite", "classify"]
+        # The after-sales entry node (product check, commit 41) runs before the picker.
+        assert result["trace"] == ["input_guard", "rewrite", "classify", "after_sales"]
         assert result["__interrupt__"][0].value["type"] == "order_picker"
         return
     expected_trace = (
@@ -226,7 +240,8 @@ def test_low_confidence_flags_only_knowledge_and_after_sales(
     path = INTENT_TO_PATH[intent]
     assert result["intent_low_confidence"] == (path in {Path.KNOWLEDGE, Path.AFTER_SALES})
     if path == Path.AFTER_SALES:
-        assert result["trace"] == ["input_guard", "rewrite", "classify"]
+        # The after-sales entry node (product check, commit 41) runs before the picker.
+        assert result["trace"] == ["input_guard", "rewrite", "classify", "after_sales"]
         assert result["__interrupt__"][0].value["type"] == "order_picker"
         return
     assert result["trace"][-2:] == (

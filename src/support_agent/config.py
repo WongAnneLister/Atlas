@@ -294,6 +294,16 @@ class RefundSettings(BaseModel):
     # question ("could I ... get my money back?") can be classed as a refund request, so the
     # write waits for an explicit yes. See eval/reports/refund_confirm.md.
     confirm_before_request: bool = False
+    # Ask back instead of guessing (41). product_check: one fast call finds a product the
+    # customer names; a product in none of the customer's orders gets a clarifying reply, and
+    # the order picker lists only orders that hold it. product_scan_limit: how many of the
+    # customer's newest orders that search reads. status_check: an order picked from the
+    # picker whose status is in status_check_statuses gets a card ("did you mean another
+    # order?") before its policy is checked. See eval/reports/order_clarify.md.
+    product_check: bool = False
+    product_scan_limit: int = Field(default=100, gt=0)
+    status_check: bool = False
+    status_check_statuses: list[str] = Field(default_factory=list)
 
 
 class EvalStatsSettings(BaseModel):

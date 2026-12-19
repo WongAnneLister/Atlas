@@ -43,6 +43,7 @@ CallSite = Literal[
     "plan",
     "classify",
     "own_order",
+    "product_mention",
     "answer",
     "decide",
     "order_extract",

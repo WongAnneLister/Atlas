@@ -23,6 +23,7 @@ class TimeoutSettings(BaseModel):
     plan: Seconds
     classify: Seconds
     own_order: Seconds
+    product_mention: Seconds
     answer: Seconds
     decide: Seconds
     order_extract: Seconds
@@ -43,6 +44,7 @@ class TimeoutSettings(BaseModel):
             self.plan,
             self.classify,
             self.own_order,
+            self.product_mention,
             self.answer,
             self.decide,
             self.order_extract,

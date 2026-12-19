@@ -94,6 +94,8 @@ def graph_result(
             if isinstance(intent, Exception):
                 raise intent
             value = {"intent": intent, "confidence": 0.98}
+        elif site == "product_mention":
+            value = {}  # commit 41: no product named
         else:
             assert site == "answer" and answer is not None
             value = {"parts": answer}
@@ -271,6 +273,7 @@ def test_single_routes_and_disabled_planning_preserve_legacy_calls(
     )
     expected = ["input_guard", "rewrite", "classify"]
     if path == Path.AFTER_SALES:
+        expected += ["after_sales"]  # the product check runs before the picker (commit 41)
         assert result["__interrupt__"][0].value["type"] == "order_picker"
     elif path == Path.KNOWLEDGE:
         expected += ["retrieve", "gate", "handoff", "output_guard"]
@@ -279,7 +282,11 @@ def test_single_routes_and_disabled_planning_preserve_legacy_calls(
         expected += [PATH_NODES[path], "output_guard"]
     assert result["trace"] == expected
     assert result["route_source"] == "whole"
-    assert calls == [("classify", query)]
+    # Only the after-sales path adds its product check (commit 41).
+    assert [site for site, _ in calls] == ["classify"] + (
+        ["product_mention"] if path == Path.AFTER_SALES else []
+    )
+    assert calls[0] == ("classify", query)
 
 
 def test_partial_answers_disabled_keep_whole_handoff(monkeypatch):

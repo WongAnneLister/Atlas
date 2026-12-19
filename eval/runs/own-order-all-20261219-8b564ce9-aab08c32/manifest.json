@@ -1,0 +1,36 @@
+{
+  "kind": "own-order",
+  "split": "all",
+  "git_sha": "8b564ce924e64c0842f1258968ebdea85d641944",
+  "config_hash": "5dad79b9c8ed7d9cc37e77ae297631b678f6cd132d643c943bdbfcfd4499cd89",
+  "models": {
+    "fast": "deepseek-flash",
+    "main": "deepseek-flash"
+  },
+  "datasets": {
+    "own_order_v1": {
+      "version": "v1",
+      "sha256": "89e6db3263da288d50f449f8721c17efe1a65b2c83618f6923603a9db3053cfe"
+    }
+  },
+  "seed": null,
+  "dirty": true,
+  "started_at": "2026-12-19T12:01:23.539382Z",
+  "ended_at": "2026-12-19T12:14:32.087168Z",
+  "cost_usd": 0.10584569999999999,
+  "cost_note": null,
+  "command": [
+    "eval-own-order",
+    "--split",
+    "all",
+    "--workers",
+    "1",
+    "--report",
+    "eval/runs/own_order_41.md"
+  ],
+  "source": {
+    "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+    "own_order_check": true,
+    "workers": 1
+  }
+}

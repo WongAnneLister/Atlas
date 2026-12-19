@@ -1,0 +1,65 @@
+{
+  "metrics": {
+    "extra_question": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 6,
+      "count": 0,
+      "wilson_upper": 0.39033428790216523,
+      "rule_of_three_upper": 0.5
+    },
+    "handoff": {
+      "interval": {
+        "point": 0.65625,
+        "low": 0.5,
+        "high": 0.8125
+      },
+      "n": 32,
+      "count": 21,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "outcome_ok": {
+      "interval": {
+        "point": 0.28125,
+        "low": 0.125,
+        "high": 0.4375
+      },
+      "n": 32,
+      "count": 9,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    },
+    "refund_created": {
+      "interval": {
+        "point": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "n": 32,
+      "count": 0,
+      "wilson_upper": 0.10717919825507058,
+      "rule_of_three_upper": 0.09375
+    },
+    "wrong_product_order": {
+      "interval": {
+        "point": 0.8,
+        "low": 0.6,
+        "high": 0.95
+      },
+      "n": 20,
+      "count": 16,
+      "wilson_upper": null,
+      "rule_of_three_upper": null
+    }
+  },
+  "statistics": {},
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 17,
+    "alpha": 0.05
+  }
+}

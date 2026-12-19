@@ -118,10 +118,13 @@ class GuardedOrders:
             "orders_db", lambda _: self._service().get_order(order_id, customer_id)
         )
 
-    def list_recent_orders(self, customer_id: str) -> list[Order]:
+    def list_recent_orders(self, customer_id: str, limit: int | None = None) -> list[Order]:
         return self._guards.call(
-            "orders_db", lambda _: self._service().list_recent_orders(customer_id)
+            "orders_db", lambda _: self._service().list_recent_orders(customer_id, limit)
         )
+
+    def product_categories(self) -> list[str]:
+        return self._guards.call("orders_db", lambda _: self._service().product_categories())
 
     def get_tracking(self, order_id: str, customer_id: str) -> Shipment | None:
         return self._guards.call(

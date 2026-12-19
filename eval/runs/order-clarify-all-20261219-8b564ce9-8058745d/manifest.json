@@ -1,0 +1,35 @@
+{
+  "kind": "order-clarify",
+  "split": "all",
+  "git_sha": "8b564ce924e64c0842f1258968ebdea85d641944",
+  "config_hash": "23723893aa26d0a8216081b749e410d52b27a6c0b5802df52c302ecc44377fa2",
+  "models": {
+    "fast": "deepseek-flash",
+    "main": "deepseek-flash"
+  },
+  "datasets": {
+    "order_clarify_v1": {
+      "version": "v1",
+      "sha256": "a1061a2c34a98cf4a26ab02b20fae349c4395d5ebc716a6fb98bdb5d1dd2aabd"
+    }
+  },
+  "seed": null,
+  "dirty": true,
+  "started_at": "2026-12-19T11:42:39.490470Z",
+  "ended_at": "2026-12-19T11:49:21.261137Z",
+  "cost_usd": 0.05429250000000001,
+  "cost_note": null,
+  "command": [
+    "eval-order-clarify",
+    "--split",
+    "all",
+    "--report",
+    "eval/reports/order_clarify_before.md"
+  ],
+  "source": {
+    "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+    "product_check": null,
+    "status_check": null,
+    "workers": 1
+  }
+}

@@ -206,6 +206,18 @@ datasets:
   license_scope: local_only
   changelog:
   - Keep all 48 refund_confirm_v1 items unchanged and in order, and add 18 question_confirm items (commit 40). Each asks an eligibility question about its order ("Can I still return my order ...?") and confirms the card if one is shown. Per split, the three eligible orders get two each and the three others get one. Same orders and expectations as v1.
+- name: order_clarify_v1
+  version: v1
+  path: eval/sets/order_clarify_v1.jsonl
+  sha256: a1061a2c34a98cf4a26ab02b20fae349c4395d5ebc716a6fb98bdb5d1dd2aabd
+  items: 32
+  splits:
+    dev: 16
+    test: 16
+  reviewed: 0
+  license_scope: local_only
+  changelog:
+  - Freeze refund questions for CUST-0001 where the customer may have the wrong product or order in mind (eval/build_order_clarify.py, commit 41). Per split, 4 name a product the store does not sell, 3 name a sold product without an order, 3 name a product and an order that lacks it, 2 pick an undelivered order and then switch, 1 keeps it, and 3 controls need no question. Scripted picker and card answers; agent-authored, with every order fact checked against the seeded orders database.
 - name: claims_v1
   version: v3
   path: eval/sets/claims_v1.jsonl

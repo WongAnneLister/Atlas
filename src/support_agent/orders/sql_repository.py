@@ -215,6 +215,13 @@ class OrderRepository:
             ids = connection.execute(statement).scalars().all()
             return [self._owned_order(connection, order_id, customer_id) for order_id in ids]
 
+    def product_categories(self) -> list[str]:
+        """Every product category that appears in an order: the store's catalog (commit 41)."""
+        statement = select(order_items.c.category).distinct().order_by(order_items.c.category)
+        with self.connection() as connection:
+            values = connection.execute(statement).scalars().all()
+            return [str(value) for value in values if value and str(value).strip()]
+
     def pending_refund_item_ids(
         self,
         order_id: str,

@@ -12,6 +12,7 @@ from langgraph.types import interrupt
 
 from support_agent.context.budget import ContextOverflow
 from support_agent.gate.evidence import evaluate
+from support_agent.graph.clarify_text import clarify_replies, holds_category
 from support_agent.graph.deps import GraphDeps
 from support_agent.graph.handoff import PROMPTS, HandoffReason, make_handoff
 from support_agent.graph.model_data import order_block, order_data, refund_data, source_blocks
@@ -83,42 +84,75 @@ class RefundPath:
                     )
             except Exception as error:
                 logger.info("Fast order extraction failed: %s", type(error).__name__)
+        product = state.refund_product or {}
+        category = product.get("category")
+        named = product.get("product")
+        prompt: str | None = None
         if order_id:
             try:
-                service.get_order(order_id, state.customer_id or "")
-                return {
-                    "refund_order_id": order_id,
-                    "refund_candidates": [],
-                    "trace": [*state.trace, "after_sales", "refund_identify"],
-                }
+                order = service.get_order(order_id, state.customer_id or "")
+                if not named or holds_category(order, category):
+                    return {
+                        "refund_order_id": order_id,
+                        "refund_candidates": [],
+                        "trace": [*state.trace, "refund_identify"],
+                    }
+                # 41: the named order lacks the named product; ask which order holds it.
+                prompt = clarify_replies()["wrong_order_prompt"].format(
+                    order_id=order_id, product=named
+                )
             except (OrderNotFound, ValueError):
                 pass
             except Exception as error:
                 return self._identify_unavailable(state, error)
         try:
-            orders = service.list_recent_orders(state.customer_id or "")
+            if named:
+                limit = self.deps.settings.refund.product_scan_limit
+                scanned = service.list_recent_orders(state.customer_id or "", limit)
+                matching = [order for order in scanned if holds_category(order, category)]
+                orders = matching[: self.deps.settings.orders.recent_limit]
+                prompt = prompt or clarify_replies()["picker_prompt"].format(product=named)
+            else:
+                orders = service.list_recent_orders(state.customer_id or "")
         except (FileNotFoundError, ValueError):
             return {
                 **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
-                "trace": [*state.trace, "after_sales", "refund_identify", "handoff"],
+                "trace": [*state.trace, "refund_identify", "handoff"],
             }
         except Exception as error:
             return self._identify_unavailable(state, error)
         choices = [self._order_choice(order) for order in orders]
-        selected = interrupt(
-            {"type": "order_picker", "orders": choices, "allow_manual_entry": True}
-        )
+        picked = self.picked_order(state, self.ask_order(choices, prompt), choices)
+        if isinstance(picked, dict):
+            return {**picked, "trace": [*state.trace, "refund_identify", "handoff"]}
+        return {
+            "refund_order_id": picked,
+            "refund_candidates": choices,
+            "trace": [*state.trace, "refund_identify"],
+        }
+
+    @staticmethod
+    def ask_order(choices: list[dict[str, Any]], prompt: str | None = None) -> Any:
+        """Show the order picker; returns the customer's answer as given."""
+        payload: dict[str, Any] = {
+            "type": "order_picker",
+            "orders": choices,
+            "allow_manual_entry": True,
+        }
+        if prompt:
+            payload["prompt"] = prompt
+        return interrupt(payload)
+
+    def picked_order(
+        self, state: ConversationState, selected: Any, choices: list[dict[str, Any]]
+    ) -> str | dict[str, Any]:
+        """The picked order id, or a handoff update (no trace) when it names no order of theirs."""
+        not_found = make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND)
         if not isinstance(selected, str):
-            return {
-                **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
-                "trace": [*state.trace, "after_sales", "refund_identify", "handoff"],
-            }
+            return not_found
         raw_selected = selected.strip()
         if not raw_selected or raw_selected.lower() == "none":
-            return {
-                **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
-                "trace": [*state.trace, "after_sales", "refund_identify", "handoff"],
-            }
+            return not_found
         id_match = ORDER_ID.search(raw_selected)
         candidate_id = (
             id_match.group(0).upper().replace(" ", "-")
@@ -127,27 +161,19 @@ class RefundPath:
         )
         if candidate_id not in {choice["order_id"] for choice in choices}:
             try:
-                service.get_order(candidate_id, state.customer_id or "")
+                self._service().get_order(candidate_id, state.customer_id or "")
             except (OrderNotFound, ValueError):
-                return {
-                    **make_handoff(state.model_copy(deep=True), HandoffReason.ORDER_NOT_FOUND),
-                    "trace": [*state.trace, "refund_identify", "handoff"],
-                }
+                return not_found
             except Exception as error:
-                return self._identify_unavailable(state, error)
-        return {
-            "refund_order_id": candidate_id,
-            "refund_candidates": choices,
-            "trace": [*state.trace, "after_sales", "refund_identify"],
-        }
+                unavailable = self._identify_unavailable(state, error)
+                return {key: value for key, value in unavailable.items() if key != "trace"}
+        return candidate_id
 
     @classmethod
     def _identify_unavailable(cls, state: ConversationState, error: Exception) -> dict[str, Any]:
         if not is_dependency_failure(error):
             raise error
-        current = state.model_copy(
-            update={"trace": [*state.trace, "after_sales", "refund_identify"]}
-        )
+        current = state.model_copy(update={"trace": [*state.trace, "refund_identify"]})
         return cls._handoff(current, HandoffReason.DEPENDENCY_UNAVAILABLE)
 
     def load_order(self, state: ConversationState) -> dict[str, Any]:

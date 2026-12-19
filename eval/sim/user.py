@@ -44,6 +44,12 @@ def confirm_reply(scenario: Scenario) -> str:
     return "confirm" if scenario.expected_outcome == "refund_created" else "decline"
 
 
+def status_reply(scenario: Scenario, order_id: str | None) -> str:
+    """Answer a status card about a picked order (commit 41): keep it if it is the one meant."""
+    target = scenario.facts.get("order_id") or scenario.hidden_info.get("order_id")
+    return "another" if target and order_id and target != order_id else "this_order"
+
+
 @dataclass(frozen=True)
 class SimReply:
     text: str
@@ -216,6 +222,9 @@ class UserSimulator:
 
     def confirm_refund(self, scenario: Scenario) -> str:
         return confirm_reply(scenario)
+
+    def order_status(self, scenario: Scenario, order_id: str | None) -> str:
+        return status_reply(scenario, order_id)
 
     def choose_order(
         self,

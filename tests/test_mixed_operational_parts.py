@@ -156,7 +156,8 @@ def test_refund_part_still_runs_the_after_sales_flow(monkeypatch, seeded):
         resume="none",
     )
     # The picker interrupt pauses inside after_sales, before that node is recorded.
-    assert result["trace"][-2:] == ["answer", "operational_part"]
+    # The after-sales entry node (product check, commit 41) runs before the picker.
+    assert result["trace"][-3:] == ["answer", "operational_part", "after_sales"]
     assert result["__interrupt__"][0].value["type"] == "order_picker"
     assert result["rewritten_query"] == REFUND
     assert result["part_reply"].citations[0].section_id == source.section_id

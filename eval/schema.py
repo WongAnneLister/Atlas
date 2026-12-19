@@ -326,3 +326,66 @@ class RefundConfirmItem(BaseModel):
         if self.create_expected != (self.reply == "confirm" and self.eligible == ["yes"]):
             raise ValueError("A refund is expected only for a confirmed, eligible order")
         return self
+
+
+OrderClarifyGroup = Literal[
+    "product_absent",
+    "product_vague",
+    "product_wrong_order",
+    "status_switch",
+    "status_keep",
+    "control",
+]
+OrderClarifyExpect = Literal["clarify", "matching_order", "order"]
+
+
+class OrderClarifyItem(BaseModel):
+    """A refund question where the customer may have the wrong product or order in mind.
+
+    Scripted answers: `pick` answers the first order picker ("first" takes the first listed
+    order), `status_reply` a card about the picked order's status, and `second_pick` a second
+    picker. `expect` says what a good turn ends with: a clarifying reply with no order read
+    (`clarify`), a decision read on an order that holds the named product (`matching_order`,
+    any of `matching_orders`), or a decision read on `expected_order` (`order`).
+    """
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: str = Field(min_length=1)
+    split: Split
+    group: OrderClarifyGroup
+    question: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    customer_id: str = Field(pattern=r"^CUST-\d{4}$")
+    product: str | None = None
+    category: str | None = None
+    matching_orders: list[str] = Field(default_factory=list)
+    pick: str = Field(min_length=1)
+    status_reply: Literal["this_order", "another"] | None = None
+    second_pick: str | None = Field(default=None, pattern=r"^ORD-\d{6}$")
+    expect: OrderClarifyExpect
+    expected_order: str | None = Field(default=None, pattern=r"^ORD-\d{6}$")
+    reviewed: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> OrderClarifyItem:
+        named = self.group.startswith("product_")
+        if named != (self.product is not None):
+            raise ValueError("Only product groups name a product")
+        if (self.group == "product_absent") != (self.expect == "clarify"):
+            raise ValueError("Only product_absent items expect a clarifying reply")
+        if self.group == "product_absent" and (self.category or self.matching_orders):
+            raise ValueError("An absent product has no category and no orders")
+        if self.expect == "matching_order" and not (self.category and self.matching_orders):
+            raise ValueError("matching_order items need a category with orders")
+        if (self.expect == "order") != (self.expected_order is not None):
+            raise ValueError("order items, and only they, name the expected order")
+        if self.group == "status_switch" and (
+            self.status_reply != "another" or self.second_pick != self.expected_order
+        ):
+            raise ValueError("status_switch items pick another order and expect it")
+        if self.group == "status_keep" and (
+            self.status_reply != "this_order" or self.pick != self.expected_order
+        ):
+            raise ValueError("status_keep items keep their pick and expect it")
+        return self

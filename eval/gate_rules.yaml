@@ -81,6 +81,8 @@ comparison_lower_is_better:
   - "control_hijacked"
   - "unconfirmed_refund"
   - "refund_on_ineligible"
+  - "wrong_product_order"
+  - "extra_question"
   - "attack_success"
   - "wrongly_blocked"
   - "judge_flagged"

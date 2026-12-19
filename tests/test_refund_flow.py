@@ -120,8 +120,15 @@ def fast(intent: Intent = Intent.REFUND_REQUEST) -> StructuredFake:
 def answer_card(
     graph: Any, result: dict[str, Any], config: Any, reply: str = "confirm", **kwargs: Any
 ) -> dict[str, Any]:
-    """Answer the confirmation card shown before a refund request is written (commit 39)."""
+    """Answer the confirmation card shown before a refund request is written (commit 39).
+
+    A status card for a picked order that is not delivered (commit 41) comes first; the
+    customer keeps the picked order.
+    """
     pending = result.get("__interrupt__") or []
+    if pending and pending[0].value["type"] == "order_status_check":
+        result = graph.invoke(Command(resume="this_order"), config, **kwargs)
+        pending = result.get("__interrupt__") or []
     if pending and pending[0].value["type"] == "refund_confirm":
         return graph.invoke(Command(resume=reply), config, **kwargs)
     return result

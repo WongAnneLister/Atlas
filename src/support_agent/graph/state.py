@@ -95,6 +95,10 @@ class ConversationState(BaseModel):
     order_context: dict[str, Any] | None = None
     refund_candidates: list[dict[str, Any]] = Field(default_factory=list)
     refund_order_id: str | None = None
+    # 41: the product the customer named, as {"product", "category"}; category None when the
+    # store does not sell it. And the picked order the customer kept after the status card.
+    refund_product: dict[str, Any] | None = None
+    refund_status_confirmed: str | None = None
     refund_policy_query: str = ""
     refund_decision: dict[str, Any] | None = None
     refund_request: dict[str, Any] | None = None

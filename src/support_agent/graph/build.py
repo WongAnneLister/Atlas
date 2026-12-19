@@ -22,6 +22,12 @@ from support_agent.graph.nodes.ground import GroundingPath
 from support_agent.graph.nodes.input_guard import InputGuard
 from support_agent.graph.nodes.knowledge import KnowledgePath, route_after_gate
 from support_agent.graph.nodes.operational_part import start_operational
+from support_agent.graph.nodes.order_clarify import (
+    ProductCheck,
+    StatusCheck,
+    route_product_check,
+    route_status_check,
+)
 from support_agent.graph.nodes.output_guard import OutputGuard
 from support_agent.graph.nodes.part_retrieval import PartKnowledgeRetrieval, route_after_parts_gate
 from support_agent.graph.nodes.plan import Planner
@@ -278,7 +284,14 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
     add_node("refund_retrieve", refund.retrieve_policy)
     add_node("refund_decide", refund.decide)
     add_node("refund_act", refund.act)
-    graph.add_edge("refund_load", "refund_retrieve")
+    # 41: a picked order that is not delivered gets a "did you mean another order?" card.
+    add_node("refund_status_check", StatusCheck(refund))
+    graph.add_edge("refund_load", "refund_status_check")
+    graph.add_conditional_edges(
+        "refund_status_check",
+        route_status_check,
+        ["refund_load", "refund_retrieve", "output_guard"],
+    )
     graph.add_conditional_edges(
         "refund_retrieve", route_refund_policy, ["refund_decide", "output_guard"]
     )
@@ -295,9 +308,14 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
         if path == Path.KNOWLEDGE:
             continue
         if path == Path.AFTER_SALES:
-            add_node(name, refund.identify_order)
+            # 41: the entry node asks back when the named product is in no order.
+            add_node(name, ProductCheck(refund))
             graph.add_conditional_edges(
-                name, route_refund_identify, ["refund_load", "output_guard"]
+                name, route_product_check, ["refund_identify", "output_guard"]
+            )
+            add_node("refund_identify", refund.identify_order)
+            graph.add_conditional_edges(
+                "refund_identify", route_refund_identify, ["refund_load", "output_guard"]
             )
             continue
         add_node(name, implementations.get(path, _stub(path, name)))

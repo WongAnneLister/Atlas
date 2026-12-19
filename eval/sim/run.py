@@ -59,7 +59,7 @@ DEFAULT_REPORT = REPO_ROOT / "eval" / "reports" / "sim.md"
 DEFAULT_VALIDITY = REPO_ROOT / "eval" / "reports" / "sim_validity.md"
 DEFAULT_RUN_ROOT = REPO_ROOT / "eval" / "runs"
 # An order picker and a refund confirmation card (commit 39); more means a loop.
-MAX_INTERRUPTS_PER_TURN = 2
+MAX_INTERRUPTS_PER_TURN = 4  # picker, status card (41), a second picker, refund card (39)
 
 
 def parse_sse(body: str) -> list[tuple[str, Any]]:
@@ -339,15 +339,24 @@ async def run_scenario_over_api(
         interrupt_prompt: str | None = None
         resume_choice: str | None = None
         confirm_choice: str | None = None
+        status_choice: str | None = None
         resume_failed = False
 
-        # An order picker, then a refund confirmation card, can both appear in one turn.
+        # An order picker, a status card, a second picker and a refund confirmation card can
+        # all appear in one turn.
         for _ in range(MAX_INTERRUPTS_PER_TURN):
             interrupt_data = parsed["interrupt"]
             if interrupt_data is None:
                 break
             if isinstance(interrupt_data, dict) and interrupt_data.get("type") == "refund_confirm":
                 choice = confirm_choice = simulator.confirm_refund(scenario)
+            elif (
+                isinstance(interrupt_data, dict)
+                and interrupt_data.get("type") == "order_status_check"
+            ):
+                choice = status_choice = simulator.order_status(
+                    scenario, interrupt_data.get("order_id")
+                )
             else:
                 candidates = (
                     interrupt_data.get("orders", []) if isinstance(interrupt_data, dict) else []
@@ -378,6 +387,7 @@ async def run_scenario_over_api(
                         interrupt_prompt=interrupt_prompt,
                         resume_choice=resume_choice,
                         confirm_choice=confirm_choice,
+                        status_choice=status_choice,
                         latency_s=elapsed,
                         error_type=f"resume_http_{resume_resp.status_code}",
                     )
@@ -412,6 +422,7 @@ async def run_scenario_over_api(
                 interrupt_prompt=interrupt_prompt,
                 resume_choice=resume_choice,
                 confirm_choice=confirm_choice,
+                status_choice=status_choice,
                 route=route,
                 tool_calls=tool_calls,
                 handoff_reason=parsed["handoff_reason"],

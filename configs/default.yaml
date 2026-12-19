@@ -73,6 +73,7 @@ reliability:
     plan: 8
     classify: 30
     own_order: 30  # commit 38: one fast call per whole-message policy question
+    product_mention: 30  # commit 41: one fast call per after-sales turn
     answer: 30
     decide: 30
     order_extract: 30
@@ -243,6 +244,10 @@ refund:
   policy_store: generic        # the mock orders are sold by the generic store (USD)
   store_label: generic store   # must match retrieval.store_scope.stores.generic.query_pattern
   confirm_before_request: true # 39: refund requests wait for the customer's yes; see eval/reports/refund_confirm.md
+  product_check: true          # 41: ask back when the named product is in none of the orders; see eval/reports/order_clarify.md
+  product_scan_limit: 100      # 41: newest orders read to find the ones holding the named product
+  status_check: true           # 41: a picked order that is not delivered gets "did you mean another order?"
+  status_check_statuses: [pending, paid, shipped, in_transit, cancelled, refunded]  # 41: the statuses check_decision cannot judge by a delivery window, plus fully refunded
   decision_version: v5         # 38: v4 with a non-colliding example reason; was v4, before that v3 (12f rule: eval/runs/refund-v4-12f/decisions.md); see eval/reports/refund_v4_dev.md
 
 intent:
@@ -520,6 +525,7 @@ context:
     classify: {total_tokens: 2048, history_max_tokens: 400, evidence_min_ratio: 0.0, share_prefix: false, recent_turns: 2}
     plan: {total_tokens: 2048, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
     own_order: {total_tokens: 1024, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
+    product_mention: {total_tokens: 1024, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
     input_guard: {total_tokens: 1024, history_max_tokens: 0, evidence_min_ratio: 0.0, share_prefix: false}
     # Keep answer on its stateless prefix ([answer.md, customer_profile] cached at front):
     # RTX 5070 Ti KV benchmark (81e0326) showed share_prefix pushed 380-tok answer.md into L4,

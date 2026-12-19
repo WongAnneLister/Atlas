@@ -69,6 +69,7 @@ Context → Read first → Task → Requirements → Tests → Out of scope → 
 | 38 | [38-own-order-eligibility.md](38-own-order-eligibility.md) | “我的订单能不能退”：政策问题带 own_order 槽位时先读订单再判断，只给结论不建退款单；先建本人订单评测 | 路由 | 16, 24, 37 |
 | 39 | [39-refund-confirm.md](39-refund-confirm.md) | 建退款单前先让客户确认：判定可退后弹确认卡，客户点确认才写入，拒绝则只给结论；先建确认评测 | 售后 | 16, 20, 38 |
 | 40 | [40-own-order-confirm.md](40-own-order-confirm.md) | 本人订单问“能不能退”判定可退后也弹确认卡，客户可当场发起退款；拒绝仍只给结论；先扩确认评测到 v2 | 售后 | 38, 39 |
+| 41 | [41-order-clarify.md](41-order-clarify.md) | 商品或订单对不上时先反问：点名的商品不在任何订单里就请客户核对，选择器只列含该商品的订单；选中未送达/已取消订单时问是否选错；先建反问评测 | 售后 | 38, 39, 40 |
 | ✅ | **检查点 5** | v2 上线 | | |
 
 按你专攻的四块看：
