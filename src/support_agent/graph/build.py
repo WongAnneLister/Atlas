@@ -13,7 +13,7 @@ from langgraph.types import Send
 from support_agent.cache.metrics import collect_cache_events
 from support_agent.context.builder import collect_context_records
 from support_agent.graph.deps import GraphDeps
-from support_agent.graph.intents import INTENT_TO_PATH, PATH_NODES, Path
+from support_agent.graph.intents import INTENT_TO_PATH, PATH_NODES, Path, routed_path
 from support_agent.graph.nodes.classify import Classifier
 from support_agent.graph.nodes.complaint import ComplaintPath
 from support_agent.graph.nodes.eligibility import EligibilityReply
@@ -40,10 +40,8 @@ def route_by_path(state: ConversationState) -> str:
     """Select the fixed path after classification without adding a trace node."""
     if state.path is None:
         raise ValueError("Classification must set a path before routing")
-    if state.path == Path.KNOWLEDGE:
-        # A question about the customer's own order is checked against that order first.
-        return PATH_NODES[Path.AFTER_SALES] if state.own_order else "retrieve"
-    return PATH_NODES[state.path]
+    path = routed_path(state.path, state.own_order)
+    return "retrieve" if path == Path.KNOWLEDGE else PATH_NODES[path]
 
 
 def dispatch_after_classify(state: ConversationState) -> str | list[Send]:

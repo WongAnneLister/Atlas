@@ -35,6 +35,13 @@ INTENT_TO_PATH: dict[Intent, Path] = {
     Intent.CHITCHAT_OTHER: Path.FIXED,
 }
 
+
+def routed_path(path: Path, own_order: bool) -> Path:
+    """The path the graph takes: a policy question about the customer's own order is checked
+    against that order on the after-sales path (commit 38), although its intent maps to B."""
+    return Path.AFTER_SALES if path == Path.KNOWLEDGE and own_order else path
+
+
 PATH_NODES: dict[Path, str] = {
     Path.TOOLS: "tools",
     Path.KNOWLEDGE: "knowledge",

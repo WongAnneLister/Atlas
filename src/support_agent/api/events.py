@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from support_agent.graph.intents import Path, routed_path
 from support_agent.graph.state import CitationRecord
 
 _WORD = re.compile(r"\S+\s*")
@@ -22,7 +23,8 @@ def events_for_update(node_name: str, update: dict[str, Any], chunk_words: int) 
                 name="meta",
                 data={
                     "intent": update["intent"],
-                    "path": update["path"],
+                    # The path actually taken, not only the one the intent maps to.
+                    "path": routed_path(Path(update["path"]), bool(update.get("own_order"))),
                     "confidence": update["intent_confidence"],
                     "low_confidence": update["intent_low_confidence"],
                     "own_order": update.get("own_order", False),

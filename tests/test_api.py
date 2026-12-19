@@ -16,7 +16,7 @@ from support_agent.api.deps import ApiDeps
 from support_agent.api.events import events_for_update
 from support_agent.api.runner import Graph
 from support_agent.graph.deps import GraphDeps
-from support_agent.graph.intents import Intent
+from support_agent.graph.intents import Intent, Path
 from support_agent.graph.nodes.knowledge import KnowledgePath
 from test_graph_knowledge import BrokenRetriever, CoverageFake, FixedRetriever, evidence, part
 from test_refund_flow import DecisionFake, fast, yes_decision
@@ -473,3 +473,23 @@ def test_partial_answer_publishes_citations_and_targeted_handoff() -> None:
         "message": summary,
         "trace_id": "trace",
     }
+
+
+@pytest.mark.parametrize(
+    ("path", "own_order", "shown"),
+    [(Path.KNOWLEDGE, True, "C"), (Path.KNOWLEDGE, False, "B"), (Path.TOOLS, True, "A")],
+)
+def test_meta_event_shows_the_path_the_graph_routes_to(
+    path: Path, own_order: bool, shown: str
+) -> None:
+    """An own-order policy question is classed on path B but routed to C (commit 38)."""
+    update = {
+        "intent": "policy_question",
+        "path": path,
+        "intent_confidence": 0.9,
+        "intent_low_confidence": False,
+        "own_order": own_order,
+    }
+    [event] = events_for_update("classify", update, 1)
+    assert event.name == "meta"
+    assert event.data["path"] == shown
