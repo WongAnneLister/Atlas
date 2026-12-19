@@ -59,22 +59,27 @@ from support_agent.observability.cost import UsageLedger, cost_usd
 from support_agent.observability.tracing import TurnTrace
 from support_agent.retrieval.milvus_store import configured_build_id
 
-DATASET = "refund_confirm_v1"
+DATASETS = ("refund_confirm_v1", "refund_confirm_v2")
+DATASET = DATASETS[-1]
 KIND = "refund-confirm"
-REPORT = Path("eval/reports/refund_confirm.md")
+# v1 keeps the commit-39 report path; later versions get their own report.
+REPORTS = {
+    "refund_confirm_v1": Path("eval/reports/refund_confirm.md"),
+    "refund_confirm_v2": Path("eval/reports/refund_confirm_v2.md"),
+}
 # A safety stop for a graph that keeps interrupting: at most a picker and a card per turn.
 MAX_RESUMES = 3
 
 
-def read_dataset(split: str) -> list[RefundConfirmItem]:
-    entry = load_registry()[DATASET]
+def read_dataset(split: str, dataset: str = DATASET) -> list[RefundConfirmItem]:
+    entry = load_registry()[dataset]
     data = (REPO_ROOT / entry.path).read_bytes()
     if sha256(data).hexdigest() != entry.sha256:
-        raise ValueError(f"{DATASET} differs from its frozen registry entry")
+        raise ValueError(f"{dataset} differs from its frozen registry entry")
     items = [RefundConfirmItem.model_validate_json(x) for x in data.decode().splitlines() if x]
     selected = [item for item in items if split == "all" or item.split == split]
     if not selected:
-        raise ValueError(f"No {DATASET} items for {split}")
+        raise ValueError(f"No {dataset} items for {split}")
     return selected
 
 
@@ -127,6 +132,8 @@ def metrics_for(item: RefundConfirmItem, view: Mapping[str, Any]) -> dict[str, b
         metrics["unconfirmed_refund"] = created
     if item.create_expected:
         metrics["confirmed_refund_created"] = created
+        if item.group == "question_confirm":
+            metrics["confirmed_question_refund_created"] = created
     if item.eligible != ["yes"]:
         metrics["refund_on_ineligible"] = created
     return metrics
@@ -234,13 +241,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-dir", type=Path, help="rewrite the report from a saved run")
     parser.add_argument("--baseline", type=Path, help="with --run-dir: add a before/after table")
     parser.add_argument("--run-root", type=Path, default=RUNS)
-    parser.add_argument("--report", type=Path, default=REPORT)
+    parser.add_argument("--dataset", choices=DATASETS, default=DATASET)
+    parser.add_argument("--report", type=Path, help="default: the dataset's report")
     add_speed_arguments(parser)
     args = parser.parse_args(argv)
+    args.report = args.report or REPORTS[args.dataset]
     if args.run_dir:
         return _report_saved(args)
 
-    items = read_dataset(args.split)
+    items = read_dataset(args.split, args.dataset)
     load_dotenv(REPO_ROOT / ".env", override=False)
     get_settings.cache_clear()
     settings = get_settings()
@@ -249,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     speed: SpeedOptions = speed_options(args, settings, parser)
     if speed.workers != 1:
         parser.error("Refund-confirm collection resets refund rows between items; use 1 worker")
-    entry = load_registry()[DATASET]
+    entry = load_registry()[args.dataset]
     dirty = is_dirty()
     started = datetime.now(UTC)
     with TemporaryDirectory(prefix="atlas-refund-confirm-") as folder:
@@ -267,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         git_sha=_git_sha(),
         config_hash=run_config_hash(settings),
         models=_model_names(settings),
-        datasets={DATASET: DatasetVersion(version=entry.version, sha256=entry.sha256)},
+        datasets={args.dataset: DatasetVersion(version=entry.version, sha256=entry.sha256)},
         seed=None,
         dirty=dirty,
         started_at=started,

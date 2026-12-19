@@ -75,14 +75,16 @@ def route_refund_identify(state: ConversationState) -> str:
     return "refund_load" if state.refund_order_id else "output_guard"
 
 
-def route_refund_decided(state: ConversationState) -> str:
-    """An own-order policy question gets the decision as a reply; nothing is requested."""
-    return "eligibility_reply" if state.own_order else "refund_confirm"
-
-
 def route_refund_confirmed(state: ConversationState) -> str:
-    """A declined card ends with the decide-only reply; anything else goes to the act step."""
-    return "eligibility_reply" if state.refund_confirmed is False else "refund_act"
+    """A confirm goes to the act step and a decline to the decide-only reply.
+
+    With no card shown, a refund request keeps its act step (a no, a handoff or a pending
+    notice), and an own-order policy question gets the decision as a reply (commit 38). So an
+    own-order question writes a refund request only after the customer confirms (commit 40).
+    """
+    if state.refund_confirmed is not None:
+        return "refund_act" if state.refund_confirmed else "eligibility_reply"
+    return "eligibility_reply" if state.own_order else "refund_act"
 
 
 def route_refund_policy(state: ConversationState) -> str:
@@ -283,9 +285,8 @@ def build_graph(deps: GraphDeps) -> CompiledStateGraph[ConversationState, None, 
         "refund_retrieve", route_refund_policy, ["refund_decide", "output_guard"]
     )
     add_node("eligibility_reply", EligibilityReply(refund))
-    graph.add_conditional_edges(
-        "refund_decide", route_refund_decided, ["refund_confirm", "eligibility_reply"]
-    )
+    # Every checked decision passes the card step; it shows a card only where a write follows.
+    graph.add_edge("refund_decide", "refund_confirm")
     add_node("refund_confirm", RefundConfirm(refund))
     graph.add_conditional_edges(
         "refund_confirm", route_refund_confirmed, ["refund_act", "eligibility_reply"]

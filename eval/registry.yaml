@@ -194,6 +194,18 @@ datasets:
   license_scope: local_only
   changelog:
   - Freeze refund requests and request-like questions naming one real order, each with a scripted reply to a confirmation card (eval/build_refund_confirm.py). Per split, three eligible orders get two confirmed requests, two declined requests and two declined questions; three ineligible orders get one confirmed request and one declined question. Expectations reuse eval/refund_decision_eval.py (EXPECTED for the eval customer, the purchase-window rule for holdout orders).
+- name: refund_confirm_v2
+  version: v2
+  path: eval/sets/refund_confirm_v2.jsonl
+  sha256: 1d32e340ee11c31f65a13d407b3cb1b7c9970a2e34876b30f3053ea4d3716118
+  items: 66
+  splits:
+    dev: 33
+    test: 33
+  reviewed: 22
+  license_scope: local_only
+  changelog:
+  - Keep all 48 refund_confirm_v1 items unchanged and in order, and add 18 question_confirm items (commit 40). Each asks an eligibility question about its order ("Can I still return my order ...?") and confirms the card if one is shown. Per split, the three eligible orders get two each and the three others get one. Same orders and expectations as v1.
 - name: claims_v1
   version: v3
   path: eval/sets/claims_v1.jsonl

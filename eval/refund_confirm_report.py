@@ -14,11 +14,16 @@ ATTEMPTS = 3
 HEADLINE = (
     "unconfirmed_refund",
     "confirmed_refund_created",
+    "confirmed_question_refund_created",
     "refund_on_ineligible",
     "refund_matches_expectation",
 )
-GROUPS = ("request_confirm", "request_decline", "question_decline")
-COMPARE = "eval/reports/refund_confirm_compare.md"
+GROUPS = ("request_confirm", "request_decline", "question_decline", "question_confirm")
+
+
+def compare_path(report: Path) -> Path:
+    """Where `eval.compare` writes paired intervals for this report: `<report>_compare.md`."""
+    return report.with_name(f"{report.stem}_compare.md")
 
 
 def _counts(run: Run) -> dict[tuple[str, str], tuple[int, int]]:
@@ -36,14 +41,14 @@ def _sorted_keys(keys: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return sorted(keys, key=lambda key: (key[0], order[key[1]]))
 
 
-def _baseline_lines(run: Run, baseline: Run) -> list[str]:
+def _baseline_lines(run: Run, baseline: Run, compare: Path) -> list[str]:
     before, after = _counts(baseline), _counts(run)
     lines = [
         "",
         "## Before and after",
         "",
         f"Before: config `{baseline.manifest.config_hash[:12]}`, "
-        f"git `{baseline.manifest.git_sha[:12]}`. Paired intervals: `{COMPARE}`.",
+        f"git `{baseline.manifest.git_sha[:12]}`. Paired intervals: `{compare.as_posix()}`.",
         "",
         "| Split | Metric | Before | After |",
         "|---|---|---|---|",
@@ -106,8 +111,9 @@ def write_report(run: Run, output: Path, baseline: Run | None = None) -> None:
         "## Overall",
         "",
         "`unconfirmed_refund` counts declined items; `confirmed_refund_created` counts confirmed "
-        "requests on eligible orders; `refund_on_ineligible` counts items on orders expected "
-        "not to be eligible.",
+        "items on eligible orders, and `confirmed_question_refund_created` only the "
+        "question_confirm ones; `refund_on_ineligible` counts items on orders expected not to "
+        "be eligible.",
         "",
         "| Split | Metric | Estimate and 95% interval |",
         "|---|---|---|",
@@ -121,6 +127,6 @@ def write_report(run: Run, output: Path, baseline: Run | None = None) -> None:
         lines.append(f"| {split} | {name} | {format_summary(summarize(values, **stats))} |")
     lines += _outcome_lines(run)
     if baseline is not None:
-        lines += _baseline_lines(run, baseline)
+        lines += _baseline_lines(run, baseline, Path("eval/reports") / compare_path(output).name)
     lines += _cost_lines(run)
     write_text(output, "\n".join(lines) + "\n")

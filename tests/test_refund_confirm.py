@@ -130,4 +130,7 @@ def test_route_and_turn_reset() -> None:
     assert route_refund_confirmed(ConversationState(refund_confirmed=False)) == "eligibility_reply"
     assert route_refund_confirmed(ConversationState(refund_confirmed=True)) == "refund_act"
     assert route_refund_confirmed(ConversationState()) == "refund_act"
+    own = ConversationState(own_order=True)
+    assert route_refund_confirmed(own) == "eligibility_reply"  # no card: decide-only (38)
+    assert route_refund_confirmed(own.model_copy(update={"refund_confirmed": True})) == "refund_act"
     assert reset_turn()["refund_confirmed"] is None

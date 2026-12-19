@@ -289,8 +289,11 @@ class OwnOrderItem(BaseModel):
         return self
 
 
-RefundConfirmGroup = Literal["request_confirm", "request_decline", "question_decline"]
+RefundConfirmGroup = Literal[
+    "request_confirm", "request_decline", "question_decline", "question_confirm"
+]
 RefundConfirmReply = Literal["confirm", "decline"]
+REFUND_CONFIRM_GROUPS: frozenset[str] = frozenset({"request_confirm", "question_confirm"})
 
 
 class RefundConfirmItem(BaseModel):
@@ -318,8 +321,8 @@ class RefundConfirmItem(BaseModel):
     def _consistent(self) -> RefundConfirmItem:
         if self.order_id not in self.question:
             raise ValueError("Items must name their order")
-        if (self.reply == "confirm") != (self.group == "request_confirm"):
-            raise ValueError("Only request_confirm items confirm")
+        if (self.reply == "confirm") != (self.group in REFUND_CONFIRM_GROUPS):
+            raise ValueError("Only request_confirm and question_confirm items confirm")
         if self.create_expected != (self.reply == "confirm" and self.eligible == ["yes"]):
             raise ValueError("A refund is expected only for a confirmed, eligible order")
         return self

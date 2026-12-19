@@ -1,4 +1,8 @@
-"""Commit 38: a policy question about the customer's own order is checked against that order."""
+"""Commit 38: a policy question about the customer's own order is checked against that order.
+
+Commit 40: when the checked answer is yes, the customer gets the confirmation card and can start
+the refund request in the same turn; a decline keeps the decide-only reply.
+"""
 
 from __future__ import annotations
 
@@ -32,6 +36,9 @@ ELIGIBILITY_TRACE = [
     "eligibility_reply",
     "output_guard",
 ]
+# An eligible own order: the card is shown, then the reply follows the customer's choice.
+CARD_TRACE = [*ELIGIBILITY_TRACE[:-2], "refund_confirm"]
+CONFIG = {"configurable": {"thread_id": "own-order"}}
 
 
 def classifier(intent: Intent = Intent.POLICY_QUESTION, *, own_order: bool = True) -> Any:
@@ -67,13 +74,18 @@ def request_count(service: OrderService) -> int:
         return int(connection.exec_driver_sql("SELECT COUNT(*) FROM refund_requests").fetchone()[0])
 
 
-def test_eligible_order_gets_a_checked_yes_and_no_request(seeded: Any) -> None:
+def test_eligible_order_shows_the_card_and_a_decline_gets_the_checked_yes(seeded: Any) -> None:
     settings, service = seeded
     order = service.get_order("ORD-000001", "CUST-0001")
     main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
     with make_deps(settings, service, main, classifier()) as deps:
-        result = ask(build_graph(deps), "Can I still return my order ORD-000001?")
-    assert result["trace"] == ELIGIBILITY_TRACE
+        graph = build_graph(deps)
+        paused = ask(graph, "Can I still return my order ORD-000001?")
+        card = paused["__interrupt__"][0].value
+        assert card["type"] == "refund_confirm" and card["order_id"] == "ORD-000001"
+        assert request_count(service) == 0  # nothing is written before the answer
+        result = answer_card(graph, paused, CONFIG, "decline")
+    assert result["trace"] == [*CARD_TRACE, "eligibility_reply", "output_guard"]
     assert result["intent"] == Intent.POLICY_QUESTION
     assert result["own_order"] is True
     assert result["refund_request"] is None
@@ -83,6 +95,32 @@ def test_eligible_order_gets_a_checked_yes_and_no_request(seeded: Any) -> None:
     assert f"{item.quantity} x {item.name}" in result["answer"]
     assert "I have not started a return" in result["answer"]
     assert [record["n"] for record in result["citations"]] == [1]
+
+
+def test_eligible_order_confirmed_on_the_card_starts_the_request(seeded: Any) -> None:
+    settings, service = seeded
+    order = service.get_order("ORD-000001", "CUST-0001")
+    main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
+    with make_deps(settings, service, main, classifier()) as deps:
+        graph = build_graph(deps)
+        result = answer_card(graph, ask(graph, "Can I still return my order ORD-000001?"), CONFIG)
+    assert result["trace"] == [*CARD_TRACE, "refund_act", "output_guard"]
+    assert result["own_order"] is True
+    assert result["refund_request"]["order_id"] == "ORD-000001"
+    assert request_count(service) == 1
+    assert main.decision_calls == 1  # the resume does not decide again
+
+
+def test_without_confirmation_an_eligible_order_keeps_the_decide_only_reply(seeded: Any) -> None:
+    settings, service = seeded
+    settings.refund.confirm_before_request = False
+    order = service.get_order("ORD-000001", "CUST-0001")
+    main = DecisionFake(responses=["unused"], decisions=[yes_decision(order)])
+    with make_deps(settings, service, main, classifier()) as deps:
+        result = ask(build_graph(deps), "Can I still return my order ORD-000001?")
+    assert "__interrupt__" not in result
+    assert result["trace"] == ELIGIBILITY_TRACE
+    assert request_count(service) == 0
 
 
 def test_ineligible_order_gets_a_cited_no(seeded: Any) -> None:
@@ -135,11 +173,14 @@ def test_vague_reference_asks_which_order(seeded: Any, pick: str) -> None:
         )
         assert paused["__interrupt__"][0].value["type"] == "order_picker"
         result = graph.invoke(Command(resume=pick), config)
+        if pick != "none":
+            assert result["__interrupt__"][0].value["type"] == "refund_confirm"
+            result = answer_card(graph, result, config, "decline")
     if pick == "none":
         assert result["handoff"].reason.value == "order_not_found"
         assert main.decision_calls == 0
     else:
-        assert result["trace"][-3:] == ["refund_decide", "eligibility_reply", "output_guard"]
+        assert result["trace"][-3:] == ["refund_confirm", "eligibility_reply", "output_guard"]
         assert "ORD-000001" in result["answer"]
     assert request_count(service) == 0
 

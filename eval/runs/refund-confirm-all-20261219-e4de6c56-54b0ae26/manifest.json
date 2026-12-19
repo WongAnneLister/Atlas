@@ -1,0 +1,32 @@
+{
+  "kind": "refund-confirm",
+  "split": "all",
+  "git_sha": "e4de6c562c367ed1c7045d4b49bd00386a1b6e11",
+  "config_hash": "23723893aa26d0a8216081b749e410d52b27a6c0b5802df52c302ecc44377fa2",
+  "models": {
+    "fast": "deepseek-flash",
+    "main": "deepseek-flash"
+  },
+  "datasets": {
+    "refund_confirm_v2": {
+      "version": "v2",
+      "sha256": "1d32e340ee11c31f65a13d407b3cb1b7c9970a2e34876b30f3053ea4d3716118"
+    }
+  },
+  "seed": null,
+  "dirty": true,
+  "started_at": "2026-12-19T06:17:47.465492Z",
+  "ended_at": "2026-12-19T06:22:56.778363Z",
+  "cost_usd": 0.11235599999999997,
+  "cost_note": null,
+  "command": [
+    "eval-refund-confirm",
+    "--split",
+    "all"
+  ],
+  "source": {
+    "build_id": "37e01bfb62564c5493eac3fa9fe76049",
+    "confirm_before_request": true,
+    "workers": 1
+  }
+}

@@ -68,6 +68,7 @@ Context → Read first → Task → Requirements → Tests → Out of scope → 
 | 37 | [37-mixed-operational-parts.md](37-mixed-operational-parts.md) | 混合问题：一个订单/退款/投诉段 + 知识段各走各的路径再合并；先建混合题评测，不再悄悄丢问题 | 路由 | 16, 24, 36 |
 | 38 | [38-own-order-eligibility.md](38-own-order-eligibility.md) | “我的订单能不能退”：政策问题带 own_order 槽位时先读订单再判断，只给结论不建退款单；先建本人订单评测 | 路由 | 16, 24, 37 |
 | 39 | [39-refund-confirm.md](39-refund-confirm.md) | 建退款单前先让客户确认：判定可退后弹确认卡，客户点确认才写入，拒绝则只给结论；先建确认评测 | 售后 | 16, 20, 38 |
+| 40 | [40-own-order-confirm.md](40-own-order-confirm.md) | 本人订单问“能不能退”判定可退后也弹确认卡，客户可当场发起退款；拒绝仍只给结论；先扩确认评测到 v2 | 售后 | 38, 39 |
 | ✅ | **检查点 5** | v2 上线 | | |
 
 按你专攻的四块看：

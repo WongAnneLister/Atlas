@@ -71,12 +71,36 @@ def test_dataset_rules() -> None:
         item(group="request_decline", reply="confirm")
     with pytest.raises(ValidationError):
         item(question="Can I get a refund?")
+    with pytest.raises(ValidationError):
+        item(group="question_confirm")  # a question_confirm item confirms
 
 
-def test_build_matches_the_frozen_set_with_three_eligible_orders_per_split() -> None:
+def test_a_confirmed_question_counts_on_its_own_metric() -> None:
+    asked = item(group="question_confirm", reply="confirm", create_expected=True)
+    assert metrics_for(asked, view(refund_created=True)) == {
+        "refund_matches_expectation": True,
+        "confirmed_refund_created": True,
+        "confirmed_question_refund_created": True,
+    }
+
+
+@pytest.mark.parametrize("dataset", ["refund_confirm_v1", "refund_confirm_v2"])
+def test_build_matches_each_frozen_set(dataset: str) -> None:
+    frozen = (REPO_ROOT / load_registry()[dataset].path).read_text().splitlines()
+    assert [i.model_dump_json() for i in build_items(dataset)] == frozen
+
+
+def test_v2_keeps_v1_in_order_and_adds_confirmed_questions() -> None:
+    v1, v2 = build_items("refund_confirm_v1"), build_items("refund_confirm_v2")
+    added = [i for i in v2 if i not in v1]
+    assert [i for i in v2 if i in v1] == v1
+    assert {i.group for i in added} == {"question_confirm"} and len(added) == 18
+    assert all(i.reply == "confirm" for i in added)
+    assert sum(i.create_expected for i in added) == 12
+
+
+def test_build_has_three_eligible_orders_per_split() -> None:
     items = build_items()
-    frozen = (REPO_ROOT / load_registry()["refund_confirm_v1"].path).read_text().splitlines()
-    assert [i.model_dump_json() for i in items] == frozen
     for split in ("dev", "test"):
         eligible = {i.order_id for i in items if i.split == split and i.eligible == ["yes"]}
         other = {i.order_id for i in items if i.split == split and i.eligible != ["yes"]}
